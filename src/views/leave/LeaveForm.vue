@@ -3,7 +3,7 @@
     <div class="leave-form-container">
       <div class="page-header">
         <div>
-          <h1 class="page-title"><i class="fas fa-calendar-plus me-2 text-gradient"></i>Apply for Leave</h1>
+          <h1 class="page-title"><i class="fas fa-calendar-day me-2 text-gradient"></i>Apply for Leave</h1>
           <p class="page-sub">Submit a leave request for approval</p>
         </div>
         <router-link to="/leave" class="btn-outline">
@@ -12,19 +12,39 @@
       </div>
 
       <div class="form-layout">
-        <!-- Main form -->
         <div class="dark-card form-card">
           <h3 class="card-title">Leave Request Details</h3>
           <form @submit.prevent="submitLeave" class="leave-form">
+            
+            <div class="form-field">
+              <label>Select Employee *</label>
+              <select 
+                v-model="form.employee_id" 
+                class="dark-select" 
+                required 
+                style="width: 100%; padding: 0.65rem 0.9rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09); border-radius: 9px; color: white; outline: none;"
+              >
+                <option value="" style="color: #111; background: #fff;">-- Choose Employee --</option>
+                <option 
+                  v-for="emp in employees" 
+                  :key="emp.id" 
+                  :value="emp.id"
+                  style="color: #111; background: #fff;" 
+                >
+                  {{ emp.employee_code }} : {{ emp.first_name }} {{ emp.last_name }}
+                </option>
+              </select>
+          </div>
+
             <div class="form-field">
               <label>Leave Type *</label>
               <div class="type-picker">
                 <div
-                  v-for="lt in leaveStore.leaveTypes" :key="lt.id"
+                  v-for="lt in leaveTypes" :key="lt.value"
                   class="type-option"
-                  :class="{ selected: form.type_id === lt.id }"
-                  :style="form.type_id === lt.id ? { borderColor: lt.color, background: lt.color + '18' } : {}"
-                  @click="form.type_id = lt.id"
+                  :class="{ selected: form.leave_type === lt.value }"
+                  :style="form.leave_type === lt.value ? { borderColor: lt.color, background: lt.color + '18' } : {}"
+                  @click="form.leave_type = lt.value"
                 >
                   <span class="type-dot" :style="{ background: lt.color }"></span>
                   <span>{{ lt.name }}</span>
@@ -35,17 +55,17 @@
             <div class="form-row">
               <div class="form-field">
                 <label>From Date *</label>
-                <input type="date" v-model="form.from_date" :min="today" required @change="calcDays" />
+                <input type="date" v-model="form.start_date" required @change="calcDays" />
               </div>
               <div class="form-field">
                 <label>To Date *</label>
-                <input type="date" v-model="form.to_date" :min="form.from_date || today" required @change="calcDays" />
+                <input type="date" v-model="form.to_date" :min="form.start_date" required @change="calcDays" />
               </div>
             </div>
 
-            <div class="days-display" v-if="form.days > 0">
+            <div class="days-display" v-if="displayDays > 0">
               <i class="fas fa-calendar-day"></i>
-              <strong>{{ form.days }}</strong> working day{{ form.days > 1 ? 's' : '' }} selected
+              <strong>{{ displayDays }}</strong> working day{{ displayDays > 1 ? 's' : '' }} selected
             </div>
 
             <div class="form-field">
@@ -66,7 +86,7 @@
 
             <div class="form-actions">
               <router-link to="/leave" class="btn-outline">Cancel</router-link>
-              <button type="submit" class="btn-primary" :disabled="leaveStore.loading || form.days <= 0">
+              <button type="submit" class="btn-primary" :disabled="leaveStore.loading || displayDays <= 0">
                 <span v-if="leaveStore.loading" class="spinner-sm"></span>
                 <i v-else class="fas fa-paper-plane me-2"></i>
                 Submit Leave Request
@@ -75,9 +95,7 @@
           </form>
         </div>
 
-        <!-- Info panel -->
         <div class="info-panel">
-          <!-- Policy info -->
           <div class="dark-card info-card" v-if="selectedType">
             <h4 class="info-title">Leave Policy</h4>
             <div class="policy-row">
@@ -96,7 +114,6 @@
             </div>
           </div>
 
-          <!-- Tips -->
           <div class="dark-card info-card">
             <h4 class="info-title"><i class="fas fa-lightbulb me-2" style="color:#fbbf24"></i>Tips</h4>
             <ul class="tips-list">
@@ -107,16 +124,15 @@
             </ul>
           </div>
 
-          <!-- Request preview -->
-          <div class="dark-card info-card preview-card" v-if="form.days > 0">
+          <div class="dark-card info-card preview-card" v-if="displayDays > 0">
             <h4 class="info-title">Request Preview</h4>
             <div class="preview-item">
               <span class="preview-label">Type</span>
               <span class="type-pill" v-if="selectedType" :style="{ background: selectedType.color + '18', color: selectedType.color }">{{ selectedType.name }}</span>
             </div>
-            <div class="preview-item" v-if="form.from_date">
+            <div class="preview-item" v-if="form.start_date">
               <span class="preview-label">From</span>
-              <span class="preview-val">{{ formatDate(form.from_date) }}</span>
+              <span class="preview-val">{{ formatDate(form.start_date) }}</span>
             </div>
             <div class="preview-item" v-if="form.to_date">
               <span class="preview-label">To</span>
@@ -124,37 +140,56 @@
             </div>
             <div class="preview-item">
               <span class="preview-label">Duration</span>
-              <span class="preview-val highlight">{{ form.days }} day{{ form.days !== 1 ? 's' : '' }}</span>
+              <span class="preview-val highlight">{{ displayDays }} day{{ displayDays !== 1 ? 's' : '' }}</span>
             </div>
           </div>
         </div>
       </div>
     </div>
+    
   </MainLayout>
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import MainLayout from '@/components/layouts/MainLayout.vue'
 import { useLeaveStore } from '@/stores/leave'
-import { useAuthStore } from '@/stores/auth'
+import { useEmployeeStore } from '@/stores/employee'
 import { toast } from 'vue3-toastify'
 
 const leaveStore = useLeaveStore()
-const auth = useAuthStore()
+const employeeStore = useEmployeeStore()
 const router = useRouter()
+
 const fileInput = ref(null)
 const fileName = ref('')
-const today = new Date().toISOString().split('T')[0]
+const displayDays = ref(0)
 
-const form = reactive({ type_id: 1, from_date: '', to_date: '', reason: '', days: 0 })
-const selectedType = computed(() => leaveStore.leaveTypes.find(lt => lt.id === form.type_id))
+const leaveTypes = ref([
+  { name: 'Annual Leave', value: 'annual', color: '#6823ff', max_days: 18, carry_forward: true },
+  { name: 'Sick Leave', value: 'sick', color: '#40c8da', max_days: 7, carry_forward: false },
+  { name: 'Casual Leave', value: 'casual', color: '#fbbf24', max_days: 5, carry_forward: false }
+])
+
+const form = reactive({
+  employee_id: '',
+  leave_type: 'annual', 
+  start_date: '',       
+  to_date: '',
+  reason: ''
+})
+
+const employees = computed(() => {
+  return employeeStore.employees || employeeStore.employeeList || []
+})
+
+const selectedType = computed(() => leaveTypes.value.find(lt => lt.value === form.leave_type))
 
 const calcDays = () => {
-  if (form.from_date && form.to_date) {
-    const diff = (new Date(form.to_date) - new Date(form.from_date)) / (1000 * 60 * 60 * 24) + 1
-    form.days = Math.max(0, diff)
+  if (form.start_date && form.to_date) {
+    const diff = (new Date(form.to_date) - new Date(form.start_date)) / (1000 * 60 * 60 * 24) + 1
+    displayDays.value = Math.max(0, diff)
   }
 }
 
@@ -164,19 +199,34 @@ const handleFile = (e) => { fileName.value = e.target.files[0]?.name || '' }
 const handleDrop = (e) => { fileName.value = e.dataTransfer.files[0]?.name || '' }
 
 async function submitLeave() {
-  const data = {
-    employee_id: auth.user?.id || 1,
-    employee_name: auth.userName,
-    department: 'Engineering',
-    avatar: auth.userName.split(' ').map(w => w[0]).join('').toUpperCase(),
-    ...form,
+  if (!form.employee_id) {
+    toast.error('Please select an employee!')
+    return
   }
-  const res = await leaveStore.createRequest(data)
-  if (res.success) {
+
+  const payload = {
+    employee_id: form.employee_id,
+    leave_type: form.leave_type,
+    start_date: form.start_date,
+    end_date: form.to_date, 
+    reason: form.reason
+  }
+
+  const res = await leaveStore.createLeaveRequest(payload)
+  if (res?.success) {
     toast.success('Leave request submitted successfully!')
     router.push('/leave')
-  } else toast.error('Failed to submit leave request')
+  } else {
+    toast.error(leaveStore.error || 'Failed to submit leave request')
+  }
 }
+
+onMounted(async () => {
+  await employeeStore.fetchEmployees()
+  
+  console.log("=== CHECK EMPLOYEE STORE DATA ===")
+  console.log(JSON.parse(JSON.stringify(employeeStore)))
+})
 </script>
 
 <style scoped>

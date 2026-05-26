@@ -5,7 +5,7 @@
       <div class="page-header">
         <div>
           <h1 class="page-title"><i class="fas fa-file-invoice me-2 text-gradient"></i>Payslip</h1>
-          <p class="page-sub">{{ record.employee_name }} · {{ monthLabel }}</p>
+          <p class="page-sub">{{ record.first_name }} {{ record.last_name }} · {{ monthLabel }}</p>
         </div>
         <div class="header-actions">
           <button class="btn-outline" @click="$router.back()"><i class="fas fa-arrow-left"></i> Back</button>
@@ -13,9 +13,7 @@
         </div>
       </div>
 
-      <!-- Payslip Document -->
       <div class="payslip-doc" id="payslip-print">
-        <!-- Header -->
         <div class="doc-header">
           <div class="company-info">
             <div class="company-logo">
@@ -23,8 +21,8 @@
             </div>
             <div>
               <div class="company-name">HRM System Company</div>
-              <div class="company-address">123 Business Ave, Suite 100, New York, NY 10001</div>
-              <div class="company-address">hr@hrmcompany.com · +1 (555) 123-4567</div>
+              <div class="company-address">Sen Sok District, Phnom Penh, Cambodia</div>
+              <div class="company-address">hr@hrmcompany.com · +855 (012) 345-678</div>
             </div>
           </div>
           <div class="payslip-title-block">
@@ -36,39 +34,36 @@
 
         <div class="doc-divider"></div>
 
-        <!-- Employee Info -->
         <div class="employee-section">
           <div class="emp-grid">
             <div class="emp-field">
               <div class="field-label">Employee Name</div>
-              <div class="field-value">{{ record.employee_name }}</div>
+              <div class="field-value">{{ record.first_name }} {{ record.last_name }}</div>
             </div>
             <div class="emp-field">
               <div class="field-label">Employee ID</div>
-              <div class="field-value">{{ record.employee_code }}</div>
+              <div class="field-value">EMP-{{ String(record.employee_id).padStart(3, '0') }}</div>
             </div>
             <div class="emp-field">
               <div class="field-label">Department</div>
-              <div class="field-value">{{ record.department }}</div>
+              <div class="field-value">{{ record.department_name || '—' }}</div>
             </div>
             <div class="emp-field">
               <div class="field-label">Position</div>
-              <div class="field-value">{{ record.position }}</div>
+              <div class="field-value">{{ record.position_title || '—' }}</div>
             </div>
             <div class="emp-field">
-              <div class="field-label">Bank</div>
-              <div class="field-value">{{ record.bank }}</div>
+              <div class="field-label">Bank Sync</div>
+              <div class="field-value">ABA Bank</div>
             </div>
             <div class="emp-field">
-              <div class="field-label">Account</div>
-              <div class="field-value">{{ record.account }}</div>
+              <div class="field-label">Account status</div>
+              <div class="field-value">Payroll Transfer</div>
             </div>
           </div>
         </div>
 
-        <!-- Earnings & Deductions -->
         <div class="pay-columns">
-          <!-- Earnings -->
           <div class="pay-col">
             <div class="col-title earnings-title">
               <i class="fas fa-arrow-up"></i> Earnings
@@ -83,7 +78,6 @@
             </div>
           </div>
 
-          <!-- Deductions -->
           <div class="pay-col">
             <div class="col-title deductions-title">
               <i class="fas fa-arrow-down"></i> Deductions
@@ -99,17 +93,15 @@
           </div>
         </div>
 
-        <!-- Net Pay Banner -->
         <div class="net-pay-banner">
           <div class="net-label">NET PAY</div>
           <div class="net-amount">${{ formatNum(record.net_salary) }}</div>
           <div class="net-status">
-            <span class="status-pill" :class="'s-' + record.status">{{ record.status }}</span>
-            <span class="paid-on" v-if="record.paid_on">Paid on {{ formatDate(record.paid_on) }}</span>
+            <span class="status-pill" :class="'s-' + (record.status || '').toLowerCase()">{{ record.status }}</span>
+            <span class="paid-on" v-if="record.status === 'Paid'">Processed via Bank Network</span>
           </div>
         </div>
 
-        <!-- Footer note -->
         <div class="doc-footer-note">
           <i class="fas fa-info-circle"></i>
           This payslip is system-generated and does not require a signature. For any queries, contact the HR department.
@@ -135,41 +127,47 @@ const route = useRoute()
 const payrollStore = usePayrollStore()
 const record = ref(null)
 
+//គណនាឈ្មោះខែ Dynamic ផ្អែកលើ Column `month` និង `year` ពី Database
 const monthLabel = computed(() => {
   if (!record.value) return ''
-  const [y, m] = record.value.month.split('-')
-  return new Date(Number(y), Number(m) - 1).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
+  return new Date(Number(record.value.year), Number(record.value.month) - 1).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
 })
 
 const earnings = computed(() => record.value ? [
   { label: 'Basic Salary', amount: record.value.basic_salary },
-  { label: 'Housing Allowance', amount: Math.round(record.value.allowances * 0.5) },
-  { label: 'Transport Allowance', amount: Math.round(record.value.allowances * 0.3) },
-  { label: 'Other Allowances', amount: Math.round(record.value.allowances * 0.2) },
-  { label: 'Overtime Pay', amount: record.value.overtime },
+  { label: 'Housing Allowance', amount: Math.round((record.value.allowances || 0) * 0.5) },
+  { label: 'Transport Allowance', amount: Math.round((record.value.allowances || 0) * 0.3) },
+  { label: 'Other Allowances', amount: Math.round((record.value.allowances || 0) * 0.2) },
+  { label: 'Overtime Pay', amount: record.value.overtime_pay || 0 },
 ] : [])
 
 const deductions = computed(() => record.value ? [
-  { label: 'Income Tax', amount: record.value.tax },
-  { label: 'Health Insurance', amount: Math.round(record.value.insurance * 0.6) },
-  { label: 'Social Security', amount: Math.round(record.value.insurance * 0.4) },
+  { label: 'Income Tax', amount: Math.round((record.value.deductions || 0) * 0.5) },        /* កាត់ពន្ធ 50% */
+  { label: 'Health Insurance', amount: Math.round((record.value.deductions || 0) * 0.3) }, /* ធានារ៉ាប់រង 30% */
+  { label: 'Social Security', amount: Math.round((record.value.deductions || 0) * 0.2) },  /* មូលនិធិសង្គម 20% */
 ] : [])
 
-const totalDeductions = computed(() => record.value ? record.value.tax + record.value.insurance : 0)
+const totalDeductions = computed(() => {
+  if (!record.value) return 0
+  return parseFloat(record.value.tax_deduction || 0) + parseFloat(record.value.insurance_deduction || 0)
+})
+
 const formatNum = (n) => new Intl.NumberFormat().format(Math.round(n || 0))
-const formatDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
 const printPayslip = () => {
   const el = document.getElementById('payslip-print')
   const w = window.open('', '_blank')
-  w.document.write(`<html><head><title>Payslip</title><style>body{font-family:sans-serif;padding:2rem;color:#1e293b;} .payslip-doc{max-width:800px;margin:0 auto;} </style></head><body>${el.outerHTML}</body></html>`)
+  w.document.write(`<html><head><title>Payslip - HRM</title><style>body{font-family:sans-serif;padding:2rem;color:#1e293b;background:#fff;} .payslip-doc{max-width:800px;margin:0 auto;} .company-info { display: flex; gap: 15px; } .doc-header { display: flex; justify-content: space-between; } .doc-divider { border-bottom: 2px solid #e2e8f0; margin: 20px 0; } .emp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; } .pay-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 20px; } .col-title { font-weight: bold; margin-bottom: 15px; padding-bottom: 5px; border-bottom: 1px solid #cbd5e1; } .pay-row-item { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; } .col-total { display: flex; justify-content: space-between; font-weight: bold; margin-top: 15px; padding-top: 10px; border-top: 1px dashed #cbd5e1; } .net-pay-banner { background: #f8fafc; border: 1px solid #e2e8f0; padding: 20px; border-radius: 10px; text-align: center; margin-top: 30px; } .net-amount { font-size: 28px; font-weight: 800; color: #6823ff; margin: 5px 0; } .doc-footer-note { font-size: 12px; color: #64748b; margin-top: 30px; text-align: center; }</style></head><body><div class="payslip-doc">${el.innerHTML}</div></body></html>`)
   w.document.close()
-  w.print()
+  setTimeout(() => {
+    w.print()
+  }, 300)
 }
 
 onMounted(async () => {
-  if (payrollStore.records.length === 0) await payrollStore.fetchPayroll()
-  record.value = payrollStore.records.find(r => r.id === Number(route.params.id)) || null
+  //បាញ់ទៅទាញទិន្នន័យប្រាក់ខែរួមសិន រួចដេញរកមើល ID ឱ្យត្រូវនឹង URL params
+  await payrollStore.fetchAllPayrolls()
+  record.value = payrollStore.payrolls.find(r => r.id === Number(route.params.id)) || null
 })
 </script>
 

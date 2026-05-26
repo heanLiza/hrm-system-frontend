@@ -1,7 +1,6 @@
 <template>
   <MainLayout>
     <div class="employee-list-container">
-      <!-- Header Section -->
       <div class="dark-card header-section fade-in">
         <div class="header-content">
           <div>
@@ -22,7 +21,6 @@
         </div>
       </div>
 
-      <!-- Stats Cards -->
       <div class="stats-grid">
         <div
           class="stat-card fade-in"
@@ -46,7 +44,6 @@
         </div>
       </div>
 
-      <!-- Filters Section -->
       <div class="dark-card filters-section fade-in">
         <div class="filters-grid">
           <div class="search-box">
@@ -71,7 +68,7 @@
             <option value="">All Status</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
-            <option value="terminated">Terminated</option>
+            <option value="suspended">Suspended</option>
           </select>
           <button class="btn-ghost" @click="resetFilters">
             <i class="fas fa-redo-alt me-2"></i>Reset
@@ -79,7 +76,6 @@
         </div>
       </div>
 
-      <!-- Employees Table -->
       <div class="dark-card table-container fade-in">
         <div class="table-header">
           <div class="table-title">
@@ -97,15 +93,15 @@
           <table class="dark-table">
             <thead>
               <tr>
-                <th @click="sortBy('employee_id')" class="sortable">
-                  ID <i :class="getSortIcon('employee_id')"></i>
+                <th @click="sortBy('id')" class="sortable">
+                  ID <i :class="getSortIcon('id')"></i>
                 </th>
                 <th @click="sortBy('first_name')" class="sortable">
                   Employee <i :class="getSortIcon('first_name')"></i>
                 </th>
                 <th>Contact</th>
-                <th @click="sortBy('department_id')" class="sortable">
-                  Department <i :class="getSortIcon('department_id')"></i>
+                <th @click="sortBy('department_name')" class="sortable">
+                  Department <i :class="getSortIcon('department_name')"></i>
                 </th>
                 <th>Position</th>
                 <th @click="sortBy('hire_date')" class="sortable">
@@ -118,7 +114,7 @@
             <tbody>
               <tr v-if="employeeStore.loading">
                 <td colspan="8" class="text-center py-5">
-                  <div class="liquid-loading"></div>
+                  <div class="spinner mx-auto"></div>
                   <p class="mt-3" style="color:rgba(255,255,255,0.3)">Loading employees...</p>
                 </td>
               </tr>
@@ -132,12 +128,13 @@
                 </td>
               </tr>
               <tr
+                v-else
                 v-for="emp in paginatedEmployees"
                 :key="emp.id"
                 @click="viewEmployee(emp.id)"
                 class="employee-row"
               >
-                <td><span class="emp-id">{{ emp.employee_id }}</span></td>
+                <td><span class="emp-id">EMP-{{ String(emp.id).padStart(3, '0') }}</span></td>
                 <td>
                   <div class="employee-info">
                     <div class="employee-avatar" :style="{ background: getAvatarGradient(emp.first_name) }">
@@ -156,15 +153,15 @@
                   </div>
                 </td>
                 <td>
-                  <span class="dept-badge" :style="{ background: getDeptColor(emp.department?.name), color: getDeptText(emp.department?.name) }">
-                    {{ emp.department?.name || '—' }}
+                  <span class="dept-badge" :style="{ background: getDeptColor(emp.department_name), color: getDeptText(emp.department_name) }">
+                    {{ emp.department_name || '—' }}
                   </span>
                 </td>
-                <td style="color:rgba(255,255,255,0.55)">{{ emp.position?.title || '—' }}</td>
+                <td style="color:rgba(255,255,255,0.55)">{{ emp.position_title || '—' }}</td>
                 <td style="color:rgba(255,255,255,0.45); font-size:0.78rem">{{ formatDate(emp.hire_date) }}</td>
                 <td>
-                  <span class="badge-status" :class="getStatusClass(emp.employment_status)">
-                    {{ emp.employment_status }}
+                  <span class="badge-status" :class="getStatusClass(emp.status)">
+                    {{ emp.status }}
                   </span>
                 </td>
                 <td @click.stop>
@@ -185,7 +182,6 @@
           </table>
         </div>
 
-        <!-- Pagination -->
         <div class="pagination-container" v-if="totalPages > 1">
           <div class="pagination-info">
             Showing {{ (currentPage - 1) * itemsPerPage + 1 }}–{{ Math.min(currentPage * itemsPerPage, filteredEmployees.length) }}
@@ -210,22 +206,21 @@
       </div>
     </div>
 
-    <!-- Delete Confirmation Modal -->
     <div class="modal-overlay" v-if="showDeleteModal" @click="showDeleteModal = false">
       <div class="modal-box dark-card" @click.stop>
         <div class="modal-header">
           <h3>Confirm Delete</h3>
-          <button class="btn-icon" @click="showDeleteModal = false"><i class="fas fa-times"></i></button>
+          <button class="close-btn" @click="showDeleteModal = false"><i class="fas fa-times"></i></button>
         </div>
-        <div class="modal-body">
-          <div class="delete-icon-wrap">
+        <div class="modal-body text-center py-3">
+          <div class="delete-icon-wrap mb-3">
             <i class="fas fa-exclamation-triangle" style="color:#f87171; font-size:2.5rem"></i>
           </div>
           <p class="delete-msg">
-            Are you sure you want to delete
+            Are you sure you want to delete 
             <strong style="color:rgba(255,255,255,0.9)">{{ employeeToDelete?.first_name }} {{ employeeToDelete?.last_name }}</strong>?
           </p>
-          <p class="delete-warn">This action cannot be undone.</p>
+          <p class="delete-warn">This action cannot be undone and will permanently remove this record.</p>
         </div>
         <div class="modal-footer">
           <button class="btn-ghost" @click="showDeleteModal = false">Cancel</button>
@@ -241,46 +236,52 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import MainLayout from '@/components/layouts/MainLayout.vue'
 import { useEmployeeStore } from '@/stores/employee'
+import { useDepartmentStore } from '@/stores/department'
+import { usePositionStore } from '@/stores/position'
 import { toast } from 'vue3-toastify'
 import debounce from 'lodash/debounce'
 
 const router = useRouter()
 const employeeStore = useEmployeeStore()
+const departmentStore = useDepartmentStore()
+const positionStore = usePositionStore()
 
 const filters = reactive({ search: '', department: '', position: '', status: '' })
 const currentPage = ref(1)
 const itemsPerPage = 10
 const showDeleteModal = ref(false)
 const employeeToDelete = ref(null)
-const sortField = ref('employee_id')
+const sortField = ref('id') 
 const sortDirection = ref('asc')
 
+//គណនាស្ថិតិក្បាលទំព័រចេញពីគ្រាប់ទិន្នន័យពិតក្នុង Database
 const employeeStats = computed(() => [
   { label: 'Total Employees', value: employeeStore.employees.length, icon: 'fas fa-users', color: '#a47bff', trend: 12 },
-  { label: 'Active', value: employeeStore.employees.filter(e => e.employment_status === 'active').length, icon: 'fas fa-check-circle', color: '#34d399', trend: 8 },
-  { label: 'On Leave', value: 8, icon: 'fas fa-calendar-alt', color: '#fbbf24', trend: -5 },
-  { label: 'New Hires', value: 5, icon: 'fas fa-user-plus', color: '#40c8da', trend: 15 },
+  { label: 'Active', value: employeeStore.employees.filter(e => e.status === 'active').length, icon: 'fas fa-check-circle', color: '#34d399', trend: 8 },
+  { label: 'Inactive', value: employeeStore.employees.filter(e => e.status === 'inactive').length, icon: 'fas fa-minus-circle', color: '#fbbf24', trend: -2 },
+  { label: 'Suspended', value: employeeStore.employees.filter(e => e.status === 'suspended').length, icon: 'fas fa-exclamation-circle', color: '#40c8da', trend: 5 },
 ])
 
-const departments = computed(() => employeeStore.departments)
-const positions = computed(() => employeeStore.positions)
+const departments = computed(() => departmentStore.departments)
+const positions = computed(() => positionStore.positions)
 
 const filteredEmployees = computed(() => {
-  let filtered = employeeStore.employees
+  let filtered = employeeStore.employees || []
   if (filters.search) {
     const s = filters.search.toLowerCase()
     filtered = filtered.filter(e =>
       e.first_name?.toLowerCase().includes(s) || e.last_name?.toLowerCase().includes(s) ||
-      e.email?.toLowerCase().includes(s) || e.employee_id?.toLowerCase().includes(s)
+      e.email?.toLowerCase().includes(s) || String(e.id).includes(s)
     )
   }
   if (filters.department) filtered = filtered.filter(e => e.department_id === parseInt(filters.department))
   if (filters.position) filtered = filtered.filter(e => e.position_id === parseInt(filters.position))
-  if (filters.status) filtered = filtered.filter(e => e.employment_status === filters.status)
+  if (filters.status) filtered = filtered.filter(e => e.status === filters.status)
+  
   filtered.sort((a, b) => {
     let aVal = a[sortField.value], bVal = b[sortField.value]
     if (sortField.value === 'first_name') { aVal = `${a.first_name} ${a.last_name}`; bVal = `${b.first_name} ${b.last_name}` }
-    if (sortField.value === 'department_id') { aVal = a.department?.name || ''; bVal = b.department?.name || '' }
+    if (sortField.value === 'department_name') { aVal = a.department_name || ''; bVal = b.department_name || '' }
     if (aVal < bVal) return sortDirection.value === 'asc' ? -1 : 1
     if (aVal > bVal) return sortDirection.value === 'asc' ? 1 : -1
     return 0
@@ -323,29 +324,41 @@ const getAvatarGradient = (name) => {
 }
 const getDeptColor = (dept) => {
   const map = { IT:'rgba(164,123,255,0.12)', HR:'rgba(52,211,153,0.12)', Finance:'rgba(251,191,36,0.12)', Marketing:'rgba(248,113,113,0.12)', Operations:'rgba(64,200,218,0.12)' }
-  return map[dept] || 'rgba(255,255,255,0.06)'
+  return map[dept] || 'rgba(104,35,255,0.08)'
 }
 const getDeptText = (dept) => {
   const map = { IT:'#a47bff', HR:'#34d399', Finance:'#fbbf24', Marketing:'#f87171', Operations:'#40c8da' }
-  return map[dept] || 'rgba(255,255,255,0.45)'
+  return map[dept] || '#6823ff'
 }
-const getStatusClass = (status) => ({ active: 'badge-active', inactive: 'badge-inactive', terminated: 'badge-terminated' })[status] || 'badge-inactive'
+const getStatusClass = (status) => ({ active: 'badge-active', inactive: 'badge-inactive', suspended: 'badge-terminated' })[status] || 'badge-inactive'
 const formatDate = (date) => { if (!date) return '—'; return new Date(date).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' }) }
 const viewEmployee = (id) => router.push(`/employees/${id}`)
 const editEmployee = (id) => router.push(`/employees/${id}/edit`)
 const confirmDelete = (emp) => { employeeToDelete.value = emp; showDeleteModal.value = true }
+
 const deleteEmployee = async () => {
   if (!employeeToDelete.value) return
   const result = await employeeStore.deleteEmployee(employeeToDelete.value.id)
-  if (result.success) { toast.success('Employee deleted successfully'); showDeleteModal.value = false; employeeToDelete.value = null }
-  else toast.error('Failed to delete employee')
+  if (result?.success) { 
+    toast.success('Employee record deleted successfully')
+    showDeleteModal.value = false
+    employeeToDelete.value = null 
+  } else { 
+    toast.error(employeeStore.error || 'Failed to delete employee') 
+  }
 }
+
 const resetFilters = () => { filters.search = ''; filters.department = ''; filters.position = ''; filters.status = ''; currentPage.value = 1 }
 const exportEmployees = () => toast.info('Export feature coming soon!')
 const refreshTable = async () => { await employeeStore.fetchEmployees(); toast.success('Employee list refreshed') }
 
 watch([() => filters.search, () => filters.department, () => filters.position, () => filters.status], () => { currentPage.value = 1 })
-onMounted(async () => { await employeeStore.fetchEmployees(); await employeeStore.fetchDepartments(); await employeeStore.fetchPositions() })
+
+onMounted(async () => { 
+  await employeeStore.fetchEmployees()
+  await departmentStore.fetchDepartments()
+  await positionStore.fetchPositions()
+})
 </script>
 
 <style scoped>

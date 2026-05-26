@@ -10,7 +10,7 @@ const auth = useAuthStore()
 
 onMounted(() => {
   if (auth.isAuthenticated) {
-    auth.fetchUser()
+    // auth.fetchUser()
   }
 })
 </script>

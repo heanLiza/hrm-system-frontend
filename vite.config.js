@@ -15,4 +15,10 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url))
     },
   },
+  // 💡 ថែមកូដប្លុកខាងក្រោមនេះដើម្បីបិទផ្ទាំង Overlay ក្រហមដែលគាំង Cache ចោល
+  server: {
+    hmr: {
+      overlay: false
+    }
+  }
 })

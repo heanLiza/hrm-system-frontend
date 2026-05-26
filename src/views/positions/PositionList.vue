@@ -2,18 +2,16 @@
   <MainLayout>
     <div class="pos-container">
 
-      <!-- Header -->
       <div class="page-header">
         <div>
           <h1 class="page-title"><i class="fas fa-briefcase me-2 text-gradient"></i>Positions</h1>
-          <p class="page-sub">Manage job titles, levels, and salary ranges</p>
+          <p class="page-sub">Manage job titles and base salary ranges</p>
         </div>
         <button class="btn-primary" @click="openCreate">
           <i class="fas fa-plus-circle"></i> Add Position
         </button>
       </div>
 
-      <!-- Stats -->
       <div class="stats-row">
         <div class="stat-pill" v-for="s in stats" :key="s.label">
           <i :class="s.icon" :style="{ color: s.color }"></i>
@@ -24,26 +22,16 @@
         </div>
       </div>
 
-      <!-- Filters -->
       <div class="dark-card toolbar">
         <div class="search-wrap">
           <i class="fas fa-search si"></i>
-          <input type="text" class="search-inp" placeholder="Search positions..." v-model="search" />
+          <input type="text" class="search-inp" placeholder="Search positions by title..." v-model="search" />
         </div>
-        <select class="filter-sel" v-model="filterDept">
-          <option value="">All Departments</option>
-          <option v-for="d in deptOptions" :key="d" :value="d">{{ d }}</option>
-        </select>
-        <select class="filter-sel" v-model="filterLevel">
-          <option value="">All Levels</option>
-          <option v-for="l in levels" :key="l" :value="l">{{ l }}</option>
-        </select>
-        <button class="btn-outline" @click="search = ''; filterDept = ''; filterLevel = ''">
+        <button class="btn-outline" @click="search = ''">
           <i class="fas fa-redo-alt"></i> Reset
         </button>
       </div>
 
-      <!-- Table -->
       <div class="dark-card">
         <div class="table-head-row">
           <div>
@@ -56,46 +44,48 @@
           <table class="dark-table">
             <thead>
               <tr>
-                <th>#</th><th>Position Title</th><th>Department</th><th>Level</th>
-                <th>Salary Range</th><th>Headcount</th><th>Open Slots</th><th>Status</th><th>Actions</th>
+                <th># ID</th>
+                <th>Position Title</th>
+                <th>Department</th> <th>Base Salary</th>
+                <th>Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="positionStore.loading">
-                <td colspan="9" class="loading-row"><div class="pulse-loader"></div> Loading...</td>
+                <td colspan="6" class="loading-row"><div class="pulse-loader"></div> Loading positions...</td>
               </tr>
               <tr v-else-if="filtered.length === 0">
-                <td colspan="9" class="empty-row">
+                <td colspan="6" class="empty-row">
                   <i class="fas fa-briefcase fa-2x"></i><br>No positions found
                 </td>
               </tr>
-              <tr v-for="(pos, i) in filtered" :key="pos.id" class="pos-row">
-                <td><span class="row-num">{{ i + 1 }}</span></td>
+              <tr v-for="pos in filtered" :key="pos.id" class="pos-row">
+                <td><span class="row-num">#{{ pos.id }}</span></td>
                 <td>
                   <div class="pos-info">
-                    <div class="pos-icon-wrap"><i class="fas fa-briefcase"></i></div>
+                    <div class="pos-icon-wrap" :style="{ background: (pos.dept_color || '#6823ff') + '15', color: pos.dept_color || '#a47bff' }">
+                      <i class="fas fa-briefcase"></i>
+                    </div>
                     <div>
                       <div class="pos-title-text">{{ pos.title }}</div>
-                      <div class="pos-desc">{{ pos.description }}</div>
+                      <div class="pos-desc">Standard corporate rank within the organization.</div>
                     </div>
                   </div>
                 </td>
-                <td><span class="dept-chip">{{ pos.department }}</span></td>
-                <td><span class="level-chip" :class="'level-' + (pos.level || '').toLowerCase().replace(' ', '-')">{{ pos.level }}</span></td>
+                
                 <td>
-                  <div class="salary-range">
-                    <span class="sal-min">${{ formatNum(pos.salary_min) }}</span>
-                    <span class="sal-sep">—</span>
-                    <span class="sal-max">${{ formatNum(pos.salary_max) }}</span>
-                  </div>
-                </td>
-                <td><span class="headcount">{{ pos.headcount }}</span></td>
-                <td>
-                  <span class="slot-badge" :class="pos.open_slots > 0 ? 'slot-open' : 'slot-full'">
-                    {{ pos.open_slots > 0 ? pos.open_slots + ' open' : 'Full' }}
+                  <span class="code-badge" :style="{ color: pos.dept_color || '#a47bff', borderColor: (pos.dept_color || '#a47bff') + '40', background: (pos.dept_color || '#a47bff') + '12' }">
+                    <i class="fas fa-building me-1"></i>{{ pos.department_name || 'Unassigned' }}
                   </span>
                 </td>
-                <td><span class="status-badge" :class="pos.status === 'active' ? 'badge-active' : 'badge-inactive'">{{ pos.status }}</span></td>
+
+                <td>
+                  <div class="salary-range">
+                    <span class="sal-max" style="color: #34d399; font-weight: 700;">${{ formatNum(pos.base_salary) }}</span>
+                  </div>
+                </td>
+                <td><span class="status-badge badge-active">active</span></td>
                 <td>
                   <div class="action-buttons">
                     <button class="btn-icon" @click="openEdit(pos)" title="Edit"><i class="fas fa-edit"></i></button>
@@ -109,7 +99,6 @@
       </div>
     </div>
 
-    <!-- Create/Edit Modal -->
     <div class="modal-overlay" v-if="showModal" @click.self="showModal = false">
       <div class="modal-box">
         <div class="modal-head">
@@ -123,53 +112,23 @@
               <input type="text" v-model="form.title" placeholder="e.g. Software Engineer" required />
             </div>
             <div class="form-field">
-              <label>Level *</label>
-              <select v-model="form.level" required>
-                <option value="">Select level</option>
-                <option v-for="l in levels" :key="l" :value="l">{{ l }}</option>
+              <label>Base Salary ($) *</label>
+              <input type="number" v-model="form.base_salary" placeholder="e.g. 800" min="0" required />
+            </div>
+          </div>
+          
+          <div class="form-row">
+            <div class="form-field">
+              <label>Belongs to Department *</label>
+              <select v-model="form.department_id" class="form-select" required style="width: 100%; padding: 0.65rem; background: #1a1625; color: white; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px;">
+                <option value="" disabled>-- Select Department --</option>
+                <option v-for="dept in deptStore.departments" :key="dept.id" :value="dept.id">
+                  {{ dept.name }} ({{ dept.code }})
+                </option>
               </select>
             </div>
           </div>
-          <div class="form-row">
-            <div class="form-field">
-              <label>Department *</label>
-              <select v-model="form.department" required>
-                <option value="">Select department</option>
-                <option v-for="d in deptOptions" :key="d" :value="d">{{ d }}</option>
-              </select>
-            </div>
-            <div class="form-field">
-              <label>Status</label>
-              <select v-model="form.status">
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-field">
-              <label>Min Salary ($)</label>
-              <input type="number" v-model="form.salary_min" placeholder="e.g. 60000" min="0" />
-            </div>
-            <div class="form-field">
-              <label>Max Salary ($)</label>
-              <input type="number" v-model="form.salary_max" placeholder="e.g. 90000" min="0" />
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-field">
-              <label>Headcount</label>
-              <input type="number" v-model="form.headcount" placeholder="e.g. 5" min="0" />
-            </div>
-            <div class="form-field">
-              <label>Open Slots</label>
-              <input type="number" v-model="form.open_slots" placeholder="e.g. 2" min="0" />
-            </div>
-          </div>
-          <div class="form-field">
-            <label>Description</label>
-            <textarea v-model="form.description" placeholder="Brief description of the role..." rows="3"></textarea>
-          </div>
+
           <div class="modal-footer">
             <button type="button" class="btn-outline" @click="showModal = false">Cancel</button>
             <button type="submit" class="btn-primary" :disabled="positionStore.loading">
@@ -181,7 +140,6 @@
       </div>
     </div>
 
-    <!-- Delete Modal -->
     <div class="modal-overlay" v-if="showDeleteModal" @click.self="showDeleteModal = false">
       <div class="modal-box modal-sm">
         <div class="modal-head">
@@ -191,7 +149,7 @@
         <div class="delete-body">
           <div class="delete-icon-wrap"><i class="fas fa-exclamation-triangle"></i></div>
           <p>Are you sure you want to delete <strong>{{ deletingPos?.title }}</strong>?</p>
-          <p class="delete-warning">This position currently has {{ deletingPos?.headcount }} employees assigned.</p>
+          <p class="delete-warning">This action will permanently erase this position profile from the database records.</p>
         </div>
         <div class="modal-footer">
           <button class="btn-outline" @click="showDeleteModal = false">Cancel</button>
@@ -208,50 +166,48 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import MainLayout from '@/components/layouts/MainLayout.vue'
 import { usePositionStore } from '@/stores/position'
+import { useDepartmentStore } from '@/stores/department' // ហៅ Store ដេប៉ាតាម៉ង់មកប្រើដើម្បីទាញយកបញ្ជីឈ្មោះ
 import { toast } from 'vue3-toastify'
 
 const positionStore = usePositionStore()
+const deptStore = useDepartmentStore() 
 const search = ref('')
-const filterDept = ref('')
-const filterLevel = ref('')
 const showModal = ref(false)
 const showDeleteModal = ref(false)
 const editingPos = ref(null)
 const deletingPos = ref(null)
 
-const levels = ['Intern', 'Junior', 'Mid', 'Senior', 'Lead', 'Manager', 'Director', 'VP', 'C-Level']
-const deptOptions = computed(() => [...new Set(positionStore.positions.map(p => p.department))])
+const form = reactive({ title: '', base_salary: '', department_id: '' })
 
-const form = reactive({ title: '', department: '', level: '', salary_min: '', salary_max: '', headcount: '', open_slots: '', description: '', status: 'active' })
+const stats = computed(() => {
+  const list = positionStore.positions || []
+  const totalSalary = list.reduce((s, p) => s + parseFloat(p.base_salary || 0), 0)
+  const avgSalary = list.length ? Math.round(totalSalary / list.length) : 0
 
-const stats = computed(() => [
-  { label: 'Total Positions', value: positionStore.positions.length, icon: 'fas fa-briefcase', color: '#6823ff' },
-  { label: 'Total Headcount', value: positionStore.positions.reduce((s, p) => s + p.headcount, 0), icon: 'fas fa-users', color: '#40c8da' },
-  { label: 'Open Slots', value: positionStore.positions.reduce((s, p) => s + p.open_slots, 0), icon: 'fas fa-door-open', color: '#fbbf24' },
-  { label: 'Avg Max Salary', value: '$' + formatNum(Math.round(positionStore.positions.reduce((s, p) => s + p.salary_max, 0) / positionStore.positions.length || 0)), icon: 'fas fa-dollar-sign', color: '#34d399' },
-])
+  return [
+    { label: 'Total Positions', value: list.length, icon: 'fas fa-briefcase', color: '#6823ff' },
+    { label: 'Avg Base Salary', value: '$' + new Intl.NumberFormat().format(avgSalary), icon: 'fas fa-dollar-sign', color: '#34d399' }
+  ]
+})
 
 const filtered = computed(() => {
-  return positionStore.positions.filter(p => {
-    const q = search.value.toLowerCase()
-    const matchSearch = !search.value || p.title.toLowerCase().includes(q) || p.department.toLowerCase().includes(q)
-    const matchDept = !filterDept.value || p.department === filterDept.value
-    const matchLevel = !filterLevel.value || p.level === filterLevel.value
-    return matchSearch && matchDept && matchLevel
-  })
+  const list = positionStore.positions || []
+  if (!search.value) return list
+  const q = search.value.toLowerCase()
+  return list.filter(p => p.title?.toLowerCase().includes(q))
 })
 
 const formatNum = (n) => new Intl.NumberFormat().format(n || 0)
 
 function openCreate() {
   editingPos.value = null
-  Object.assign(form, { title: '', department: '', level: '', salary_min: '', salary_max: '', headcount: '', open_slots: '', description: '', status: 'active' })
+  Object.assign(form, { title: '', base_salary: '', department_id: '' }) // Reset ឱ្យទំនេរស្អាត
   showModal.value = true
 }
 
 function openEdit(pos) {
   editingPos.value = pos
-  Object.assign(form, { ...pos })
+  Object.assign(form, { title: pos.title, base_salary: pos.base_salary, department_id: pos.department_id })
   showModal.value = true
 }
 
@@ -261,25 +217,47 @@ function confirmDelete(pos) {
 }
 
 async function savePos() {
-  const data = { ...form, salary_min: Number(form.salary_min), salary_max: Number(form.salary_max), headcount: Number(form.headcount), open_slots: Number(form.open_slots) }
+  //បោះកញ្ចប់ទិន្នន័យដែលមានទាំង title, base_salary, និង department_id ទៅកាន់ Backend
+  const data = { 
+    title: form.title,
+    base_salary: Number(form.base_salary),
+    department_id: Number(form.department_id) 
+  }
+  
   if (editingPos.value) {
     const res = await positionStore.updatePosition(editingPos.value.id, data)
-    if (res.success) { toast.success('Position updated!'); showModal.value = false }
-    else toast.error('Update failed')
+    if (res?.success) { 
+      toast.success('Position updated!')
+      showModal.value = false 
+    } else {
+      toast.error('Update failed')
+    }
   } else {
     const res = await positionStore.createPosition(data)
-    if (res.success) { toast.success('Position created!'); showModal.value = false }
-    else toast.error('Create failed')
+    if (res?.success) { 
+      toast.success('Position created!')
+      showModal.value = false 
+    } else {
+      toast.error('Create failed')
+    }
   }
 }
 
 async function deletePos() {
   const res = await positionStore.deletePosition(deletingPos.value.id)
-  if (res.success) { toast.success('Position deleted'); showDeleteModal.value = false }
-  else toast.error('Delete failed')
+  if (res?.success) { 
+    toast.success('Position deleted')
+    showDeleteModal.value = false 
+  } else {
+    toast.error('Delete failed')
+  }
 }
 
-onMounted(() => positionStore.fetchPositions())
+// ពេលបើកទំព័រមក បញ្ជាឱ្យរត់ទាញទាំងទិន្នន័យ Positions និងបញ្ជី Departments មកចាក់ត្រៀមតែម្ដង
+onMounted(() => {
+  positionStore.fetchPositions()
+  deptStore.fetchDepartments()
+})
 </script>
 
 <style scoped>

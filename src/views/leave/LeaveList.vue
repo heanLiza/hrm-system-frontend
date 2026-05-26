@@ -2,7 +2,6 @@
   <MainLayout>
     <div class="leave-container">
 
-      <!-- Header -->
       <div class="page-header">
         <div>
           <h1 class="page-title"><i class="fas fa-calendar-alt me-2 text-gradient"></i>Leave Management</h1>
@@ -13,9 +12,8 @@
         </router-link>
       </div>
 
-      <!-- Leave balance cards -->
       <div class="balance-row">
-        <div class="balance-card" v-for="lt in leaveStore.leaveTypes.slice(0,4)" :key="lt.id" :style="{ '--c': lt.color }">
+        <div class="balance-card" v-for="lt in leaveTypes" :key="lt.name" :style="{ '--c': lt.color }">
           <div class="bal-icon" :style="{ background: lt.color + '20', color: lt.color }">
             <i class="fas fa-umbrella-beach"></i>
           </div>
@@ -29,7 +27,6 @@
         </div>
       </div>
 
-      <!-- Tabs + Filters -->
       <div class="dark-card filter-card">
         <div class="tab-row">
           <button v-for="tab in tabs" :key="tab.value" class="tab-btn" :class="{ active: activeTab === tab.value }" @click="activeTab = tab.value">
@@ -44,76 +41,87 @@
           </div>
           <select class="filter-sel" v-model="filterType">
             <option value="">All Types</option>
-            <option v-for="lt in leaveStore.leaveTypes" :key="lt.id" :value="lt.id">{{ lt.name }}</option>
+            <option value="annual">Annual Leave</option>
+            <option value="sick">Sick Leave</option>
+            <option value="casual">Casual Leave</option>
+            <option value="unpaid">Unpaid Leave</option>
           </select>
         </div>
       </div>
 
-      <!-- Leave Requests List -->
       <div class="dark-card">
-        <div v-if="filtered.length === 0" class="empty-state">
-          <i class="fas fa-calendar-times fa-3x"></i>
-          <p>No {{ activeTab !== 'all' ? activeTab : '' }} leave requests found</p>
+        
+        <div v-if="leaveStore.loading" class="text-center py-5">
+          <div class="spinner-sm" style="width:30px; height:30px; border-width:3px; border-top-color:#6823ff;"></div>
+          <p class="mt-2" style="color:rgba(255,255,255,0.3)">Loading leave records...</p>
         </div>
 
-        <div class="leave-list" v-else>
-          <div class="leave-item" v-for="req in filtered" :key="req.id">
-            <!-- Avatar + name -->
-            <div class="leave-emp">
-              <div class="avatar-circle">{{ req.avatar }}</div>
-              <div class="emp-details">
-                <div class="emp-name">{{ req.employee_name }}</div>
-                <div class="emp-dept">{{ req.department }}</div>
-              </div>
-            </div>
-
-            <!-- Leave type -->
-            <div class="leave-type-col">
-              <span class="type-pill" :style="{ background: req.type_color + '18', color: req.type_color, borderColor: req.type_color + '35' }">
-                {{ req.type }}
-              </span>
-            </div>
-
-            <!-- Dates -->
-            <div class="leave-dates">
-              <div class="date-range">
-                <i class="fas fa-calendar-day"></i>
-                {{ formatDate(req.from_date) }}
-              </div>
-              <div class="date-sep">→</div>
-              <div class="date-range">{{ formatDate(req.to_date) }}</div>
-              <span class="days-chip">{{ req.days }} day{{ req.days > 1 ? 's' : '' }}</span>
-            </div>
-
-            <!-- Reason -->
-            <div class="leave-reason">{{ req.reason }}</div>
-
-            <!-- Applied on -->
-            <div class="applied-on">
-              <div class="applied-label">Applied</div>
-              <div class="applied-date">{{ formatDate(req.applied_on) }}</div>
-            </div>
-
-            <!-- Status -->
-            <div class="status-col">
-              <span class="status-badge" :class="'status-' + req.status">
-                <i :class="statusIcon(req.status)"></i> {{ req.status }}
-              </span>
-              <div class="approved-by" v-if="req.approved_by">by {{ req.approved_by }}</div>
-            </div>
-
-            <!-- Actions -->
-            <div class="leave-actions" v-if="req.status === 'pending'">
-              <button class="btn-approve" @click="approve(req.id)" title="Approve">
-                <i class="fas fa-check"></i>
-              </button>
-              <button class="btn-reject" @click="reject(req.id)" title="Reject">
-                <i class="fas fa-times"></i>
-              </button>
-            </div>
-            <div class="leave-actions" v-else></div>
+        <template v-else>
+          <div v-if="filtered.length === 0" class="empty-state">
+            <i class="fas fa-calendar-times fa-3x"></i>
+            <p>No {{ activeTab !== 'all' ? activeTab : '' }} leave requests found</p>
           </div>
-        </div>
+
+          <div class="leave-list" v-else>
+            <div class="leave-item" v-for="req in filtered" :key="req.id">
+              
+              <div class="leave-emp">
+                <div class="avatar-circle" :style="{ background: getAvatarGradient(req.first_name) }">
+                  {{ getInitials(req.first_name, req.last_name) }}
+                </div>
+                <div class="emp-details">
+                  <div class="emp-name">{{ req.first_name }} {{ req.last_name }}</div>
+                  <div class="emp-dept">{{ req.department_name || 'General Office' }}</div>
+                </div>
+              </div>
+
+              <div class="leave-type-col">
+                <span class="type-pill" :style="{ background: getTypeColor(req.leave_type) + '18', color: getTypeColor(req.leave_type), borderColor: getTypeColor(req.leave_type) + '35' }">
+                  {{ getTypeNameFormatted(req.leave_type) }}
+                </span>
+              </div>
+
+              <div class="leave-dates">
+                <div class="date-range">
+                  <i class="fas fa-calendar-day"></i>
+                  {{ formatDate(req.start_date) }}
+                </div>
+                <div class="date-sep">→</div>
+                <div class="date-range">{{ formatDate(req.end_date) }}</div>
+                <span class="days-chip">{{ req.total_days }} day{{ req.total_days > 1 ? 's' : '' }}</span>
+              </div>
+
+              <div class="leave-reason" :title="req.reason">{{ req.reason }}</div>
+
+              <div class="applied-on">
+                <div class="applied-label">Applied ID</div>
+                <div class="applied-date">#LEAVE-{{ req.id }}</div>
+              </div>
+
+              <div class="status-col">
+                <span class="status-badge" :class="'status-' + req.status">
+                  <i :class="statusIcon(req.status)"></i> {{ req.status }}
+                </span>
+              </div>
+
+              <div class="leave-actions" v-if="req.status === 'pending'">
+                <button class="btn-approve" @click="updateStatus(req.id, 'approved')" title="Approve">
+                  <i class="fas fa-check"></i>
+                </button>
+                <button class="btn-reject" @click="updateStatus(req.id, 'rejected')" title="Reject">
+                  <i class="fas fa-times"></i>
+                </button>
+              </div>
+              <div class="leave-actions" v-else>
+                <button class="btn-reject" @click="deleteRecord(req.id)" title="Delete Record" style="background: rgba(255,255,255,0.02); border-color: rgba(255,255,255,0.05); color: rgba(255,255,255,0.25);">
+                  <i class="fas fa-trash-alt"></i>
+                </button>
+              </div>
+
+            </div>
+          </div>
+        </template>
+
       </div>
     </div>
   </MainLayout>
@@ -130,6 +138,12 @@ const activeTab = ref('all')
 const search = ref('')
 const filterType = ref('')
 
+const leaveTypes = ref([
+  { name: 'Annual Leave', value: 'annual', color: '#6823ff', max_days: 18, carry_forward: true },
+  { name: 'Sick Leave', value: 'sick', color: '#40c8da', max_days: 7, carry_forward: false },
+  { name: 'Casual Leave', value: 'casual', color: '#fbbf24', max_days: 5, carry_forward: false }
+])
+
 const tabs = [
   { label: 'All', value: 'all' },
   { label: 'Pending', value: 'pending' },
@@ -137,40 +151,80 @@ const tabs = [
   { label: 'Rejected', value: 'rejected' },
 ]
 
-const tabCounts = computed(() => ({
-  all: leaveStore.requests.length,
-  pending: leaveStore.requests.filter(r => r.status === 'pending').length,
-  approved: leaveStore.requests.filter(r => r.status === 'approved').length,
-  rejected: leaveStore.requests.filter(r => r.status === 'rejected').length,
-}))
+const tabCounts = computed(() => {
+  const list = leaveStore.leaves || []
+  return {
+    all: list.length,
+    pending: list.filter(r => r.status === 'pending').length,
+    approved: list.filter(r => r.status === 'approved').length,
+    rejected: list.filter(r => r.status === 'rejected').length,
+  }
+})
 
 const filtered = computed(() => {
-  return leaveStore.requests.filter(r => {
+  const list = leaveStore.leaves || []
+  return list.filter(r => {
     const q = search.value.toLowerCase()
-    const matchSearch = !search.value || r.employee_name.toLowerCase().includes(q)
+    const fullName = `${r.first_name || ''} ${r.last_name || ''}`.toLowerCase()
+    const matchSearch = !search.value || fullName.includes(q)
     const matchTab = activeTab.value === 'all' || r.status === activeTab.value
-    const matchType = !filterType.value || r.type_id === Number(filterType.value)
+    
+    // កែលក្ខខណ្ឌ Filter Type ត្រូវនឹងតម្លៃអក្សរតូចរបស់ Database
+    const matchType = !filterType.value || String(r.leave_type).toLowerCase() === filterType.value.toLowerCase()
     return matchSearch && matchTab && matchType
   })
 })
 
-const formatDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+const formatDate = (d) => {
+  if (!d) return '—'
+  return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
 const statusIcon = (s) => ({ pending: 'fas fa-hourglass-half', approved: 'fas fa-check-circle', rejected: 'fas fa-times-circle' })[s] || ''
-
-async function approve(id) {
-  const res = await leaveStore.approveRequest(id)
-  if (res.success) toast.success('Leave request approved!')
-  else toast.error('Failed to approve')
-}
-async function reject(id) {
-  const res = await leaveStore.rejectRequest(id)
-  if (res.success) toast.success('Leave request rejected')
-  else toast.error('Failed to reject')
+const getInitials = (first, last) => ((first?.charAt(0) || '') + (last?.charAt(0) || '')).toUpperCase()
+const getAvatarGradient = (name) => {
+  const g = ['linear-gradient(135deg,#6823ff,#13707f)','linear-gradient(135deg,#a47bff,#40c8da)','linear-gradient(135deg,#f87171,#a47bff)','linear-gradient(135deg,#fbbf24,#f87171)','linear-gradient(135deg,#34d399,#40c8da)']
+  return g[(name?.charCodeAt(0) || 0) % g.length]
 }
 
-onMounted(() => leaveStore.fetchRequests())
+// 💡 ២. មុខងារកំណត់ពណ៌ Chip តាមប្រភេទអក្សរតូចមកពី MySQL
+const getTypeColor = (type) => {
+  const colors = { annual: '#6823ff', sick: '#40c8da', casual: '#fbbf24', unpaid: '#f87171' }
+  return colors[String(type).toLowerCase()] || '#a47bff'
+}
+
+// 💡 ៣. មុខងារបំប្លែងទម្រង់អក្សរឱ្យមកជាឈ្មោះពេញៗលើ UI វិញ
+const getTypeNameFormatted = (type) => {
+  if (!type) return '—'
+  const t = String(type).toLowerCase()
+  if (t === 'annual') return 'Annual Leave'
+  if (t === 'sick') return 'Sick Leave'
+  if (t === 'casual') return 'Casual Leave'
+  if (t === 'unpaid') return 'Unpaid Leave'
+  return type
+}
+
+async function updateStatus(id, newStatus) {
+  const res = await leaveStore.updateLeaveRequest(id, { status: newStatus })
+  if (res?.success) {
+    toast.success(`Leave request ${newStatus} successfully!`)
+  } else {
+    toast.error(leaveStore.error || 'Failed to update status')
+  }
+}
+
+async function deleteRecord(id) {
+  if (confirm("Are you sure you want to delete this leave record?")) {
+    const res = await leaveStore.deleteLeaveRecord(id)
+    if (res?.success) toast.success('Leave record removed')
+    else toast.error('Delete failed')
+  }
+}
+
+onMounted(() => {
+  leaveStore.fetchAllLeaves()
+})
 </script>
-
 <style scoped>
 .leave-container { padding: 1.5rem; max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; }

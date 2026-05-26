@@ -2,7 +2,6 @@
   <MainLayout>
     <div class="dept-container">
 
-      <!-- Header -->
       <div class="page-header">
         <div>
           <h1 class="page-title"><i class="fas fa-building me-2 text-gradient"></i>Departments</h1>
@@ -13,7 +12,6 @@
         </button>
       </div>
 
-      <!-- Stats row -->
       <div class="stats-row">
         <div class="stat-pill" v-for="s in headerStats" :key="s.label">
           <i :class="s.icon" :style="{ color: s.color }"></i>
@@ -24,7 +22,6 @@
         </div>
       </div>
 
-      <!-- Search + View toggle -->
       <div class="toolbar dark-card">
         <div class="search-wrap">
           <i class="fas fa-search si"></i>
@@ -36,89 +33,96 @@
         </div>
       </div>
 
-      <!-- Grid View -->
-      <div v-if="viewMode === 'grid'" class="dept-grid">
-        <div class="dept-card" v-for="dept in filtered" :key="dept.id">
-          <div class="dept-color-bar" :style="{ background: dept.color }"></div>
-          <div class="dept-card-body">
-            <div class="dept-top">
-              <div class="dept-icon-wrap" :style="{ background: dept.color + '20' }">
-                <i class="fas fa-building" :style="{ color: dept.color }"></i>
+      <div v-if="deptStore.loading" class="loading-container">
+        <div class="spinner"></div>
+        <p>Loading departments...</p>
+      </div>
+
+      <template v-else>
+        <div v-if="viewMode === 'grid'" class="dept-grid">
+          <div class="dept-card" v-for="dept in filtered" :key="dept.id">
+            <div class="dept-color-bar" :style="{ background: dept.color }"></div>
+            <div class="dept-card-body">
+              <div class="dept-top">
+                <div class="dept-icon-wrap" :style="{ background: dept.color + '20' }">
+                  <i class="fas fa-building" :style="{ color: dept.color }"></i>
+                </div>
+                <div class="dept-actions-menu">
+                  <button class="btn-icon" @click="openEdit(dept)" title="Edit"><i class="fas fa-edit"></i></button>
+                  <button class="btn-icon danger" @click="confirmDelete(dept)" title="Delete"><i class="fas fa-trash"></i></button>
+                </div>
               </div>
-              <div class="dept-actions-menu">
-                <button class="btn-icon" @click="openEdit(dept)" title="Edit"><i class="fas fa-edit"></i></button>
-                <button class="btn-icon danger" @click="confirmDelete(dept)" title="Delete"><i class="fas fa-trash"></i></button>
+              <div class="dept-code">{{ dept.code }}</div>
+              <h3 class="dept-name">{{ dept.name }}</h3>
+              
+              <p class="dept-desc" :style="{ color: 'rgba(255,255,255,0.45)' }">
+                The official operational hub for the <span :style="{ color: dept.color, fontWeight: '600' }">{{ dept.name }}</span> core framework.
+              </p>
+              
+              <div class="dept-meta">
+                <div class="meta-item">
+                  <i class="fas fa-calendar-alt"></i>
+                  <span>Created: {{ formatDate(dept.created_at) }}</span>
+                </div>
+              </div>
+              <div class="dept-footer">
+                <span class="status-badge badge-active">active</span>
+                <span class="budget-label">ID: {{ dept.id }}</span>
               </div>
             </div>
-            <div class="dept-code">{{ dept.code }}</div>
-            <h3 class="dept-name">{{ dept.name }}</h3>
-            <p class="dept-desc">{{ dept.description }}</p>
-            <div class="dept-meta">
-              <div class="meta-item">
-                <i class="fas fa-users"></i>
-                <span>{{ dept.employee_count }} employees</span>
-              </div>
-              <div class="meta-item">
-                <i class="fas fa-user-tie"></i>
-                <span>{{ dept.head || 'No head assigned' }}</span>
-              </div>
-            </div>
-            <div class="dept-footer">
-              <span class="status-badge" :class="dept.status === 'active' ? 'badge-active' : 'badge-inactive'">{{ dept.status }}</span>
-              <span class="budget-label">${{ formatNumber(dept.budget) }}/yr</span>
-            </div>
+          </div>
+
+          <div v-if="filtered.length === 0" class="empty-state">
+            <i class="fas fa-building fa-3x"></i>
+            <p>No departments found</p>
+            <button class="btn-primary btn-sm" @click="openCreate">Add Department</button>
           </div>
         </div>
 
-        <div v-if="filtered.length === 0" class="empty-state">
-          <i class="fas fa-building fa-3x"></i>
-          <p>No departments found</p>
-          <button class="btn-primary btn-sm" @click="openCreate">Add Department</button>
-        </div>
-      </div>
-
-      <!-- Table View -->
-      <div v-else class="dark-card">
-        <div class="table-responsive">
-          <table class="dark-table">
-            <thead>
-              <tr>
-                <th>Code</th><th>Department</th><th>Head</th><th>Employees</th><th>Budget</th><th>Status</th><th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="dept in filtered" :key="dept.id">
-                <td><span class="code-badge" :style="{ color: dept.color, borderColor: dept.color + '40', background: dept.color + '12' }">{{ dept.code }}</span></td>
-                <td>
-                  <div class="dept-row-info">
-                    <div class="dept-dot" :style="{ background: dept.color }"></div>
-                    <div>
-                      <div class="table-name">{{ dept.name }}</div>
-                      <div class="table-desc">{{ dept.description }}</div>
+        <div v-else class="dark-card">
+          <div class="table-responsive">
+            <table class="dark-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Code</th>
+                  <th>Department Name</th>
+                  <th>Created Date</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="dept in filtered" :key="dept.id">
+                  <td><span class="emp-id">#{{ dept.id }}</span></td>
+                  <td><span class="code-badge" :style="{ color: dept.color, borderColor: dept.color + '40', background: dept.color + '12' }">{{ dept.code }}</span></td>
+                  <td>
+                    <div class="dept-row-info">
+                      <div class="dept-dot" :style="{ background: dept.color }"></div>
+                      <div>
+                        <div class="table-name">{{ dept.name }}</div>
+                      </div>
                     </div>
-                  </div>
-                </td>
-                <td>{{ dept.head || '—' }}</td>
-                <td><span class="count-badge">{{ dept.employee_count }}</span></td>
-                <td>${{ formatNumber(dept.budget) }}</td>
-                <td><span class="status-badge" :class="dept.status === 'active' ? 'badge-active' : 'badge-inactive'">{{ dept.status }}</span></td>
-                <td>
-                  <div class="action-buttons">
-                    <button class="btn-icon" @click="openEdit(dept)"><i class="fas fa-edit"></i></button>
-                    <button class="btn-icon danger" @click="confirmDelete(dept)"><i class="fas fa-trash"></i></button>
-                  </div>
-                </td>
-              </tr>
-              <tr v-if="filtered.length === 0">
-                <td colspan="7" class="empty-row">No departments found</td>
-              </tr>
-            </tbody>
-          </table>
+                  </td>
+                  <td>{{ formatDate(dept.created_at) }}</td>
+                  <td><span class="status-badge badge-active">active</span></td>
+                  <td>
+                    <div class="action-buttons">
+                      <button class="btn-icon" @click="openEdit(dept)"><i class="fas fa-edit"></i></button>
+                      <button class="btn-icon danger" @click="confirmDelete(dept)"><i class="fas fa-trash"></i></button>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-if="filtered.length === 0">
+                  <td colspan="6" class="empty-row">No departments found</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      </template>
     </div>
 
-    <!-- Create/Edit Modal -->
     <div class="modal-overlay" v-if="showModal" @click.self="showModal = false">
       <div class="modal-box">
         <div class="modal-head">
@@ -133,26 +137,13 @@
             </div>
             <div class="form-field">
               <label>Code *</label>
-              <input type="text" v-model="form.code" placeholder="e.g. ENG" maxlength="5" required />
+              <input type="text" v-model="form.code" placeholder="e.g. ENG" maxlength="20" required />
             </div>
           </div>
-          <div class="form-field">
-            <label>Description</label>
-            <textarea v-model="form.description" placeholder="Brief description of the department..." rows="3"></textarea>
-          </div>
+          
           <div class="form-row">
             <div class="form-field">
-              <label>Department Head</label>
-              <input type="text" v-model="form.head" placeholder="Head's full name" />
-            </div>
-            <div class="form-field">
-              <label>Annual Budget ($)</label>
-              <input type="number" v-model="form.budget" placeholder="e.g. 500000" min="0" />
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-field">
-              <label>Color</label>
+              <label>Theme Color</label>
               <div class="color-picker-row">
                 <input type="color" v-model="form.color" class="color-inp" />
                 <div class="color-presets">
@@ -162,14 +153,8 @@
                 </div>
               </div>
             </div>
-            <div class="form-field">
-              <label>Status</label>
-              <select v-model="form.status">
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </div>
           </div>
+
           <div class="modal-footer">
             <button type="button" class="btn-outline" @click="showModal = false">Cancel</button>
             <button type="submit" class="btn-primary" :disabled="deptStore.loading">
@@ -181,7 +166,6 @@
       </div>
     </div>
 
-    <!-- Delete Modal -->
     <div class="modal-overlay" v-if="showDeleteModal" @click.self="showDeleteModal = false">
       <div class="modal-box modal-sm">
         <div class="modal-head">
@@ -191,7 +175,7 @@
         <div class="delete-body">
           <div class="delete-icon-wrap"><i class="fas fa-exclamation-triangle"></i></div>
           <p>Are you sure you want to delete <strong>{{ deletingDept?.name }}</strong>?</p>
-          <p class="delete-warning">This action cannot be undone and may affect {{ deletingDept?.employee_count }} employees.</p>
+          <p class="delete-warning">This action cannot be undone and will permanently remove this record from the system.</p>
         </div>
         <div class="modal-footer">
           <button class="btn-outline" @click="showDeleteModal = false">Cancel</button>
@@ -204,7 +188,6 @@
     </div>
   </MainLayout>
 </template>
-
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import MainLayout from '@/components/layouts/MainLayout.vue'
@@ -221,32 +204,36 @@ const deletingDept = ref(null)
 
 const colorPresets = ['#6823ff', '#40c8da', '#fbbf24', '#f87171', '#34d399', '#a78bfa', '#f472b6', '#60a5fa']
 
-const form = reactive({ name: '', code: '', description: '', head: '', budget: '', color: '#6823ff', status: 'active' })
+// 💡 Form reactive ផ្ទុកតែ Column ណាដែលមានពិតប្រាកដក្នុង MySQL Workbench របស់លីហ្សា
+const form = reactive({ name: '', code: '', color: '#6823ff' })
 
+// 📊 គណនាស្ថិតិពិតៗចេញពី Database យកមកបង្ហាញលើក្បាលទំព័រ
 const headerStats = computed(() => [
   { label: 'Total Departments', value: deptStore.departments.length, icon: 'fas fa-building', color: '#6823ff' },
-  { label: 'Total Employees', value: deptStore.departments.reduce((s, d) => s + d.employee_count, 0), icon: 'fas fa-users', color: '#40c8da' },
-  { label: 'Active Depts', value: deptStore.departments.filter(d => d.status === 'active').length, icon: 'fas fa-check-circle', color: '#34d399' },
-  { label: 'Total Budget', value: '$' + formatNumber(deptStore.departments.reduce((s, d) => s + (d.budget || 0), 0)), icon: 'fas fa-dollar-sign', color: '#fbbf24' },
+  { label: 'Active Depts', value: deptStore.departments.length, icon: 'fas fa-check-circle', color: '#34d399' }
 ])
 
 const filtered = computed(() => {
+  if (!deptStore.departments) return []
   if (!search.value) return deptStore.departments
   const q = search.value.toLowerCase()
-  return deptStore.departments.filter(d => d.name.toLowerCase().includes(q) || d.code.toLowerCase().includes(q) || d.head?.toLowerCase().includes(q))
+  return deptStore.departments.filter(d => d.name.toLowerCase().includes(q) || d.code.toLowerCase().includes(q))
 })
 
-const formatNumber = (n) => new Intl.NumberFormat().format(n || 0)
+const formatDate = (date) => {
+  if (!date) return '—'
+  return new Date(date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+}
 
 function openCreate() {
   editingDept.value = null
-  Object.assign(form, { name: '', code: '', description: '', head: '', budget: '', color: '#6823ff', status: 'active' })
+  Object.assign(form, { name: '', code: '', color: '#6823ff' })
   showModal.value = true
 }
 
 function openEdit(dept) {
   editingDept.value = dept
-  Object.assign(form, { name: dept.name, code: dept.code, description: dept.description, head: dept.head, budget: dept.budget, color: dept.color, status: dept.status })
+  Object.assign(form, { name: dept.name, code: dept.code, color: dept.color })
   showModal.value = true
 }
 
@@ -257,24 +244,46 @@ function confirmDelete(dept) {
 
 async function saveDept() {
   if (editingDept.value) {
-    const res = await deptStore.updateDepartment(editingDept.value.id, { ...form, budget: Number(form.budget) })
-    if (res.success) { toast.success('Department updated!'); showModal.value = false }
-    else toast.error('Update failed')
+    const res = await deptStore.updateDepartment(editingDept.value.id, form)
+    if (res?.success) { 
+      toast.success('Department updated!')
+      showModal.value = false 
+    } else {
+      toast.error(deptStore.error || 'Update failed')
+    }
   } else {
-    const res = await deptStore.createDepartment({ ...form, budget: Number(form.budget) })
-    if (res.success) { toast.success('Department created!'); showModal.value = false }
-    else toast.error('Create failed')
+    const res = await deptStore.createDepartment(form)
+    if (res?.success) { 
+      toast.success('Department created!')
+      showModal.value = false 
+    } else {
+      toast.error(deptStore.error || 'Create failed')
+    }
   }
 }
 
 async function deleteDept() {
   const res = await deptStore.deleteDepartment(deletingDept.value.id)
-  if (res.success) { toast.success('Department deleted'); showDeleteModal.value = false }
-  else toast.error('Delete failed')
+  if (res?.success) { 
+    toast.success('Department deleted')
+    showDeleteModal.value = false 
+  } else {
+    toast.error(deptStore.error || 'Delete failed')
+  }
 }
 
-onMounted(() => deptStore.fetchDepartments())
+onMounted(async () => {
+  console.log("=== 🔄 START FETCHING DEPARTMENTS FROM UI ===")
+  
+  const resData = await deptStore.fetchDepartments()
+  
+  console.log("Raw API Response Data:", resData)
+  console.log("Data inside Pinia Store:", deptStore.departments)
+  console.log("Error status if any:", deptStore.error)
+})
+
 </script>
+
 
 <style scoped>
 .dept-container { padding: 1.5rem; max-width: 1600px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem; }

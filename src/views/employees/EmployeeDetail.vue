@@ -2,13 +2,11 @@
   <MainLayout>
     <div class="employee-detail-container">
 
-      <!-- Loading State -->
       <div v-if="loading" class="dark-card loading-state fade-in">
         <div class="liquid-loading"></div>
         <p>Loading employee details...</p>
       </div>
 
-      <!-- Error State -->
       <div v-else-if="error" class="dark-card error-state fade-in">
         <i class="fas fa-exclamation-triangle fa-3x mb-3" style="color:#f87171"></i>
         <h3>Error Loading Employee</h3>
@@ -16,9 +14,7 @@
         <button class="btn-primary mt-3" @click="router.push('/employees')">Back to Employees</button>
       </div>
 
-      <!-- Employee Details -->
       <template v-else>
-        <!-- Header -->
         <div class="dark-card header-section fade-in">
           <div class="header-content">
             <div class="header-left">
@@ -30,12 +26,12 @@
                   {{ employee?.first_name }} {{ employee?.last_name }}
                 </h1>
                 <div class="header-badges">
-                  <span class="emp-id-badge">{{ employee?.employee_id }}</span>
-                  <span class="badge-status" :class="getStatusClass(employee?.employment_status)">
-                    {{ employee?.employment_status }}
+                  <span class="emp-id-badge">EMP-{{ String(employee?.id).padStart(3, '0') }}</span>
+                  <span class="badge-status" :class="getStatusClass(employee?.status)">
+                    {{ employee?.status }}
                   </span>
-                  <span class="dept-chip" v-if="employee?.department?.name">
-                    <i class="fas fa-building me-1"></i>{{ employee.department.name }}
+                  <span class="dept-chip" v-if="employee?.department_name">
+                    <i class="fas fa-building me-1"></i>{{ employee.department_name }}
                   </span>
                 </div>
               </div>
@@ -51,10 +47,8 @@
           </div>
         </div>
 
-        <!-- Info Grid -->
         <div class="info-grid">
 
-          <!-- Personal Information -->
           <div class="dark-card info-card fade-in" style="animation-delay:0.08s">
             <div class="card-header">
               <div class="card-icon-wrap" style="background:rgba(164,123,255,0.12)">
@@ -77,18 +71,9 @@
                 <span class="info-label">Phone</span>
                 <span class="info-value">{{ employee?.phone || 'N/A' }}</span>
               </div>
-              <div class="info-row">
-                <span class="info-label">Date of Birth</span>
-                <span class="info-value">{{ formatDate(employee?.date_of_birth) }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">Gender</span>
-                <span class="info-value">{{ employee?.gender || 'Not specified' }}</span>
-              </div>
             </div>
           </div>
 
-          <!-- Employment Information -->
           <div class="dark-card info-card fade-in" style="animation-delay:0.14s">
             <div class="card-header">
               <div class="card-icon-wrap" style="background:rgba(64,200,218,0.12)">
@@ -100,94 +85,29 @@
               <div class="info-row">
                 <span class="info-label">Department</span>
                 <span class="info-value">
-                  <span class="dept-badge" v-if="employee?.department?.name">
-                    {{ employee.department.name }}
+                  <span class="dept-badge" v-if="employee?.department_name">
+                    {{ employee.department_name }}
                   </span>
                   <span v-else style="color:rgba(255,255,255,0.25)">Not assigned</span>
                 </span>
               </div>
               <div class="info-row">
                 <span class="info-label">Position</span>
-                <span class="info-value">{{ employee?.position?.title || 'Not assigned' }}</span>
+                <span class="info-value">{{ employee?.position_title || 'Not assigned' }}</span>
               </div>
               <div class="info-row">
                 <span class="info-label">Hire Date</span>
                 <span class="info-value">{{ formatDate(employee?.hire_date) }}</span>
               </div>
               <div class="info-row">
-                <span class="info-label">Manager</span>
-                <span class="info-value">
-                  <router-link v-if="employee?.manager" :to="`/employees/${employee.manager.id}`" class="link-purple">
-                    {{ employee.manager.first_name }} {{ employee.manager.last_name }}
-                  </router-link>
-                  <span v-else style="color:rgba(255,255,255,0.25)">None</span>
-                </span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">Salary</span>
-                <span class="info-value salary-value">{{ formatSalary(employee?.salary) }}</span>
+                <span class="info-label">Base Salary</span>
+                <span class="info-value salary-value">{{ formatSalary(employee?.base_salary) }}</span>
               </div>
             </div>
           </div>
 
-          <!-- Address -->
-          <div class="dark-card info-card fade-in" style="animation-delay:0.2s">
-            <div class="card-header">
-              <div class="card-icon-wrap" style="background:rgba(251,191,36,0.12)">
-                <i class="fas fa-map-marker-alt" style="color:#fbbf24"></i>
-              </div>
-              <h3>Address</h3>
-            </div>
-            <div class="info-rows">
-              <div class="info-row">
-                <span class="info-label">Street</span>
-                <span class="info-value">{{ employee?.address || 'N/A' }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">City</span>
-                <span class="info-value">{{ employee?.city || 'N/A' }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">State</span>
-                <span class="info-value">{{ employee?.state || 'N/A' }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">Postal Code</span>
-                <span class="info-value">{{ employee?.postal_code || 'N/A' }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">Country</span>
-                <span class="info-value">{{ employee?.country || 'USA' }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Emergency Contact -->
-          <div class="dark-card info-card fade-in" style="animation-delay:0.26s">
-            <div class="card-header">
-              <div class="card-icon-wrap" style="background:rgba(248,113,113,0.12)">
-                <i class="fas fa-phone-alt" style="color:#f87171"></i>
-              </div>
-              <h3>Emergency Contact</h3>
-            </div>
-            <div class="info-rows">
-              <div class="info-row">
-                <span class="info-label">Name</span>
-                <span class="info-value">{{ employee?.emergency_contact_name || 'Not provided' }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">Phone</span>
-                <span class="info-value">{{ employee?.emergency_contact_phone || 'Not provided' }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">Relationship</span>
-                <span class="info-value">{{ employee?.emergency_relationship || 'Not provided' }}</span>
-              </div>
-            </div>
-          </div>
         </div>
 
-        <!-- Action Bar -->
         <div class="dark-card action-bar fade-in" style="animation-delay:0.32s">
           <div class="action-buttons">
             <button class="btn-ghost" @click="router.push('/employees')">
@@ -204,7 +124,6 @@
       </template>
     </div>
 
-    <!-- Delete Modal -->
     <div class="modal-overlay" v-if="showDeleteModal" @click="showDeleteModal = false">
       <div class="modal-box dark-card" @click.stop>
         <div class="modal-header">
@@ -248,7 +167,7 @@ const showDeleteModal = ref(false)
 
 const formatDate = (date) => { if (!date) return 'N/A'; return new Date(date).toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' }) }
 const formatSalary = (salary) => { if (!salary) return 'Not specified'; return new Intl.NumberFormat('en-US', { style:'currency', currency:'USD', minimumFractionDigits:2 }).format(salary) }
-const getStatusClass = (status) => ({ active:'badge-active', inactive:'badge-inactive', terminated:'badge-terminated' })[status] || 'badge-inactive'
+const getStatusClass = (status) => ({ active:'badge-active', inactive:'badge-inactive', suspended:'badge-terminated' })[status] || 'badge-inactive'
 const getInitials = (first, last) => ((first?.charAt(0) || '') + (last?.charAt(0) || '')).toUpperCase()
 const getAvatarGradient = (name) => {
   const g = ['linear-gradient(135deg,#6823ff,#13707f)','linear-gradient(135deg,#a47bff,#40c8da)','linear-gradient(135deg,#f87171,#a47bff)','linear-gradient(135deg,#fbbf24,#f87171)','linear-gradient(135deg,#34d399,#40c8da)']
@@ -257,24 +176,41 @@ const getAvatarGradient = (name) => {
 
 const editEmployee = () => router.push(`/employees/${route.params.id}/edit`)
 const confirmDelete = () => { showDeleteModal.value = true }
+
 const deleteEmployee = async () => {
   const result = await employeeStore.deleteEmployee(route.params.id)
-  if (result.success) { toast.success('Employee deleted successfully'); router.push('/employees') }
-  else toast.error('Failed to delete employee')
+  if (result?.success) { 
+    toast.success('Employee deleted successfully')
+    router.push('/employees') 
+  } else { 
+    toast.error(employeeStore.error || 'Failed to delete employee') 
+  }
   showDeleteModal.value = false
 }
 
 onMounted(async () => {
   loading.value = true; error.value = null
   try {
+    // ហៅទាញទិន្នន័យរួមពីឃ្លាំង Store សិនដើម្បីដំណើរការ
     await employeeStore.fetchEmployees()
-    employee.value = await employeeStore.fetchEmployee(route.params.id)
+    
+    //ស្វែងរកទិន្នន័យបុគ្គលិកម្នាក់នេះយកមកបង្ហាញ Profile UI 
+    const empId = route.params.id
+    const foundEmp = employeeStore.employees.find(e => String(e.id) === String(empId))
+    
+    if (foundEmp) {
+      employee.value = foundEmp
+    } else {
+      error.value = 'Employee record not found in the database.'
+    }
   } catch (err) {
-    error.value = 'Could not load employee details. Please try again.'; console.error(err)
-  } finally { loading.value = false }
+    error.value = 'Could not load employee details. Please try again.'; 
+    console.error(err)
+  } finally { 
+    loading.value = false 
+  }
 })
 </script>
-
 <style scoped>
 /* ── Base ── */
 .employee-detail-container {

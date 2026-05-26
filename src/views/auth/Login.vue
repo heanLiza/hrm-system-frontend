@@ -80,16 +80,7 @@
 
           <div class="divider"><span>Quick demo access</span></div>
 
-          <div class="demo-credentials">
-            <div class="demo-item" @click="fillDemo">
-              <div class="demo-avatar">A</div>
-              <div>
-                <div class="demo-name">Admin User</div>
-                <div class="demo-email">admin@hrm.com</div>
-              </div>
-              <i class="fas fa-arrow-right demo-arrow"></i>
-            </div>
-          </div>
+
         </div>
       </div>
 
@@ -100,9 +91,13 @@
 
 <script setup>
 import { ref, reactive } from 'vue'
+import { useRouter } from 'vue-router' 
 import { useAuthStore } from '@/stores/auth'
+import { toast } from 'vue3-toastify'
 
 const auth = useAuthStore()
+const router = useRouter()
+
 const showPassword = ref(false)
 const rememberMe = ref(false)
 const loading = ref(false)
@@ -112,20 +107,37 @@ const form = reactive({ email: '', password: '' })
 
 const fillDemo = () => {
   form.email = 'admin@hrm.com'
-  form.password = 'password'
+  form.password = 'Password123!'  
 }
 
 const handleLogin = async () => {
   loading.value = true
   errorMsg.value = ''
-  try {
-    const result = await auth.login(form)
-    if (!result?.success) {
-      errorMsg.value = result?.message || 'Invalid credentials. Please try again.'
+  
+  // បាញ់ទិន្នន័យ (email, password) ទៅកាន់ Pinia Store
+  const result = await auth.login(form)
+  
+  if (result?.success) {
+    toast.success('Welcome back to HRM System!')
+    
+    // ===================================================================
+    // (Dynamic Redirect by Role)
+    // ===================================================================
+    // ចាប់យកតួនាទី (Role) ពី LocalStorage ដែលបានមកពីការ Login ជោគជ័យ
+    const userRole = localStorage.getItem('user_role')
+
+    if (userRole === 'Admin') {
+      // បើរកឃើញជា Admin គឺរុញទ្វារទៅបើកផ្ទាំង Super Admin Control Panel ភ្លាម!
+      router.push('/admin/dashboard')
+    } else {
+      // បើជា HR ឬតួនាទីផ្សេងទៀត គឺរុញទៅផ្ទាំង HRM Analytics ធម្មតា
+      router.push('/dashboard')
     }
-  } catch {
-    errorMsg.value = 'Something went wrong. Please try again.'
-  } finally {
+
+  } else {
+    // បើខុស គឺចាប់យកសារ Error ពី Backend មកបង្ហាញលើផ្ទាំង UI 
+    errorMsg.value = auth.error || 'Invalid email or password. Please try again.'
+    toast.error(errorMsg.value)
     loading.value = false
   }
 }

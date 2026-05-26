@@ -1,56 +1,90 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import api from '@/services/api' 
 
 export const useDepartmentStore = defineStore('department', () => {
-  const departments = ref([
-    { id: 1, name: 'Engineering', code: 'ENG', head: 'James Wilson', head_id: 3, employee_count: 24, description: 'Software development and system architecture', color: '#6823ff', budget: 500000, status: 'active' },
-    { id: 2, name: 'Human Resources', code: 'HR', head: 'Sarah Chen', head_id: 4, employee_count: 8, description: 'Recruitment, culture, and employee well-being', color: '#40c8da', budget: 150000, status: 'active' },
-    { id: 3, name: 'Finance', code: 'FIN', head: 'Robert Kim', head_id: 5, employee_count: 12, description: 'Financial planning, accounting, and budgeting', color: '#fbbf24', budget: 200000, status: 'active' },
-    { id: 4, name: 'Marketing', code: 'MKT', head: 'Lisa Park', head_id: 6, employee_count: 15, description: 'Brand management, campaigns, and growth', color: '#f87171', budget: 300000, status: 'active' },
-    { id: 5, name: 'Operations', code: 'OPS', head: 'David Brown', head_id: 7, employee_count: 20, description: 'Daily operations and supply chain', color: '#34d399', budget: 250000, status: 'active' },
-    { id: 6, name: 'Sales', code: 'SLS', head: 'Emily Davis', head_id: 8, employee_count: 18, description: 'Revenue generation and customer acquisition', color: '#a78bfa', budget: 400000, status: 'active' },
-  ])
-
+  const departments = ref([]) // ទុកជា Array ទទេស្អាត ដើម្បីរង់ចាំទិន្នន័យពិតពី Database
   const loading = ref(false)
   const error = ref(null)
 
+  // ១. GET ALL DEPARTMENTS FROM BACKEND 
   async function fetchDepartments() {
     loading.value = true
-    await new Promise((r) => setTimeout(r, 400))
-    loading.value = false
-    return departments.value
+    error.value = null
+    try {
+      const response = await api.get('/departments') 
+      if (response.data.success) {
+        departments.value = response.data.data // បញ្ចូលទិន្នន័យពិតពី Database ចូលក្នុង UI
+      }
+      return departments.value
+    } catch (err) {
+      error.value = err.response?.data?.message || 'Failed to fetch departments'
+    } finally {
+      loading.value = false
+    }
   }
 
+  // ២. CREATE NEW DEPARTMENT TO BACKEND (បង្កើតផ្នែកថ្មី)
   async function createDepartment(data) {
     loading.value = true
-    await new Promise((r) => setTimeout(r, 600))
-    const newDept = {
-      id: departments.value.length + 1,
-      employee_count: 0,
-      status: 'active',
-      ...data,
+    error.value = null
+    try {
+      const response = await api.post('/departments', data)
+      if (response.data.success) {
+        await fetchDepartments() 
+        return { success: true }
+      }
+    } catch (err) {
+      error.value = err.response?.data?.message || 'Failed to create department'
+      return { success: false, error: error.value }
+    } finally {
+      loading.value = false
     }
-    departments.value.push(newDept)
-    loading.value = false
-    return { success: true, data: newDept }
   }
 
+  // ៣. UPDATE DEPARTMENT IN BACKEND (កែប្រែព័ត៌មានផ្នែក)
   async function updateDepartment(id, data) {
     loading.value = true
-    await new Promise((r) => setTimeout(r, 600))
-    const idx = departments.value.findIndex((d) => d.id === id)
-    if (idx !== -1) departments.value[idx] = { ...departments.value[idx], ...data }
-    loading.value = false
-    return { success: true }
+    error.value = null
+    try {
+      const response = await api.put(`/departments/${id}`, data)
+      if (response.data.success) {
+        await fetchDepartments() // Refresh ទិន្នន័យថ្មីឡើងវិញលើផ្ទាំង UI
+        return { success: true }
+      }
+    } catch (err) {
+      error.value = err.response?.data?.message || 'Failed to update department'
+      return { success: false, error: error.value }
+    } finally {
+      loading.value = false
+    }
   }
 
+  // ៤. DELETE DEPARTMENT FROM BACKEND (លុបផ្នែកចោលពីប្រព័ន្ធ)
   async function deleteDepartment(id) {
     loading.value = true
-    await new Promise((r) => setTimeout(r, 400))
-    departments.value = departments.value.filter((d) => d.id !== id)
-    loading.value = false
-    return { success: true }
+    error.value = null
+    try {
+      const response = await api.delete(`/departments/${id}`)
+      if (response.data.success) {
+        await fetchDepartments() // Refresh បញ្ជីឡើងវិញក្រោយលុបជោគជ័យ
+        return { success: true }
+      }
+    } catch (err) {
+      error.value = err.response?.data?.message || 'Failed to delete department'
+      return { success: false, error: error.value }
+    } finally {
+      loading.value = false
+    }
   }
 
-  return { departments, loading, error, fetchDepartments, createDepartment, updateDepartment, deleteDepartment }
+  return { 
+    departments, 
+    loading, 
+    error, 
+    fetchDepartments, 
+    createDepartment, 
+    updateDepartment, 
+    deleteDepartment 
+  }
 })

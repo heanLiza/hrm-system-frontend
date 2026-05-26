@@ -3,73 +3,30 @@ import api from '@/services/api';
 
 export const useDashboardStore = defineStore('dashboard', {
     state: () => ({
-        stats: [
-            { title: 'Total Employees', value: 0, icon: 'fas fa-users', color: '#2563eb', trend: 12 },
-            { title: 'Present Today', value: 0, icon: 'fas fa-clock', color: '#10b981', trend: 8 },
-            { title: 'On Leave', value: 0, icon: 'fas fa-calendar-alt', color: '#f59e0b', trend: -5 },
-            { title: 'Departments', value: 0, icon: 'fas fa-building', color: '#8b5cf6', trend: 0 }
-        ],
-        recentActivities: [],
-        loading: false
+        stats: null,
+        loading: false,
+        error: null
     }),
-
-    getters: {
-        getStats: (state) => state.stats,
-        getRecentActivities: (state) => state.recentActivities
-    },
-
     actions: {
-        async fetchStats() {
+        async fetchDashboardStats() {
             this.loading = true;
+            this.error = null;
             try {
                 const response = await api.get('/dashboard/stats');
-                if (response.data && response.data.data) {
-                    this.stats = response.data.data.stats || this.stats;
+                if (response.data.success) {
+                    const rawData = response.data.data;
+                    this.stats = [
+                        { title: 'Total Employees', value: rawData.total_employees, icon: 'fas fa-users', color: '#13707F', trend: 12 },
+                        { title: 'Total Departments', value: rawData.total_departments, icon: 'fas fa-building', color: '#6823ff', trend: 0 },
+                        { title: 'Pending Leaves', value: rawData.pending_leaves, icon: 'fas fa-envelope-open-text', color: '#ffb300', trend: -5 },
+                        { title: 'Total Payroll Expense', value: `$${rawData.total_payroll_expense}`, icon: 'fas fa-wallet', color: '#10b981', trend: 8 }
+                    ];
                 }
-            } catch (error) {
-                console.error('Error fetching dashboard stats:', error);
-                // Use mock data if API fails (for development)
-                this.stats = [
-                    { title: 'Total Employees', value: 156, icon: 'fas fa-users', color: '#2563eb', trend: 12 },
-                    { title: 'Present Today', value: 142, icon: 'fas fa-clock', color: '#10b981', trend: 8 },
-                    { title: 'On Leave', value: 8, icon: 'fas fa-calendar-alt', color: '#f59e0b', trend: -5 },
-                    { title: 'Departments', value: 6, icon: 'fas fa-building', color: '#8b5cf6', trend: 0 }
-                ];
+            } catch (err) {
+                this.error = err.response?.data?.message || 'Failed to load stats';
+                console.error(err);
             } finally {
                 this.loading = false;
-            }
-        },
-
-        async fetchRecentActivities() {
-            try {
-                const response = await api.get('/dashboard/recent-activities');
-                this.recentActivities = response.data.data || [];
-            } catch (error) {
-                console.error('Error fetching recent activities:', error);
-                // Mock data for development
-                this.recentActivities = [
-                    {
-                        type: 'employee',
-                        icon: 'fas fa-user-plus',
-                        user: 'John Doe',
-                        action: 'was added as Software Engineer',
-                        time: '2 minutes ago'
-                    },
-                    {
-                        type: 'leave',
-                        icon: 'fas fa-calendar-check',
-                        user: 'Jane Smith',
-                        action: 'requested annual leave',
-                        time: '15 minutes ago'
-                    },
-                    {
-                        type: 'attendance',
-                        icon: 'fas fa-clock',
-                        user: 'Mike Johnson',
-                        action: 'checked in late',
-                        time: '1 hour ago'
-                    }
-                ];
             }
         }
     }

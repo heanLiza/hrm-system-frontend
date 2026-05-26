@@ -2,7 +2,6 @@
   <MainLayout>
     <div class="payroll-container">
 
-      <!-- Header -->
       <div class="page-header">
         <div>
           <h1 class="page-title"><i class="fas fa-money-bill-wave me-2 text-gradient"></i>Payroll</h1>
@@ -16,7 +15,6 @@
         </div>
       </div>
 
-      <!-- Summary cards -->
       <div class="summary-grid">
         <div class="sum-card" v-for="s in summaryCards" :key="s.label" :style="{ '--c': s.color }">
           <div class="sum-icon" :style="{ background: s.color + '20' }">
@@ -29,7 +27,6 @@
         </div>
       </div>
 
-      <!-- Filters -->
       <div class="dark-card toolbar">
         <div class="search-wrap">
           <i class="fas fa-search si"></i>
@@ -41,7 +38,8 @@
         <select class="filter-sel" v-model="filterStatus">
           <option value="">All Status</option>
           <option value="paid">Paid</option>
-          <option value="pending">Pending</option>
+          <option value="draft">Pending (Draft)</option>
+          <option value="unpaid">Unpaid</option>
         </select>
         <select class="filter-sel" v-model="filterDept">
           <option value="">All Departments</option>
@@ -49,12 +47,11 @@
         </select>
       </div>
 
-      <!-- Payroll Table -->
       <div class="dark-card">
         <div class="table-head-row">
           <div>
             <span class="tbl-title">Payroll Records</span>
-            <span class="count-badge ms-2">{{ filtered.length }} employees</span>
+            <span class="count-badge ms-2">{{ filtered.length }} records</span>
           </div>
           <div class="total-row-label">
             Total Net: <strong class="total-amount">${{ formatNum(totalNet) }}</strong>
@@ -65,44 +62,44 @@
             <thead>
               <tr>
                 <th>Employee</th><th>Department</th><th>Basic Salary</th>
-                <th>Allowances</th><th>Overtime</th><th>Gross</th>
-                <th>Tax</th><th>Insurance</th><th>Net Salary</th>
+                <th>Allowances</th><th>Gross Salary</th>
+                <th>Deductions</th><th>Net Salary</th>
                 <th>Status</th><th>Actions</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="payrollStore.loading">
-                <td colspan="11" class="loading-row"><div class="pulse-loader"></div></td>
+                <td colspan="9" class="loading-row"><div class="pulse-loader"></div> Loading records...</td>
               </tr>
               <tr v-else-if="filtered.length === 0">
-                <td colspan="11" class="empty-row">No payroll records found</td>
+                <td colspan="9" class="empty-row">No payroll records found for this period.</td>
               </tr>
-              <tr v-for="rec in paginated" :key="rec.id" class="pay-row">
+              <tr v-else v-for="rec in paginated" :key="rec.id" class="pay-row">
                 <td>
                   <div class="emp-cell">
-                    <div class="avatar-sm">{{ rec.employee_name.split(' ').map(w=>w[0]).join('') }}</div>
+                    <div class="avatar-sm" :style="{ background: getAvatarGradient(rec.first_name) }">
+                      {{ getInitials(rec.first_name, rec.last_name) }}
+                    </div>
                     <div>
-                      <div class="emp-name">{{ rec.employee_name }}</div>
-                      <div class="emp-code">{{ rec.employee_code }}</div>
+                      <div class="emp-name">{{ rec.first_name }} {{ rec.last_name }}</div>
+                      <div class="emp-code">EMP-{{ String(rec.employee_id).padStart(3, '0') }}</div>
                     </div>
                   </div>
                 </td>
-                <td><span class="dept-chip">{{ rec.department }}</span></td>
-                <td class="amount-cell">${{ formatNum(rec.basic_salary) }}</td>
+                <td><span class="dept-chip">{{ rec.department_name || 'Marketing' }}</span></td>
+                <td class="amount-cell">${{ formatNum(rec.base_salary) }}</td>
                 <td class="amount-cell green">${{ formatNum(rec.allowances) }}</td>
-                <td class="amount-cell green">${{ formatNum(rec.overtime) }}</td>
-                <td class="amount-cell bold">${{ formatNum(rec.gross_salary) }}</td>
-                <td class="amount-cell red">-${{ formatNum(rec.tax) }}</td>
-                <td class="amount-cell red">-${{ formatNum(rec.insurance) }}</td>
+                <td class="amount-cell bold">${{ formatNum(Number(rec.base_salary) + Number(rec.allowances)) }}</td>
+                <td class="amount-cell red">-${{ formatNum(rec.deductions || 0) }}</td>
                 <td class="amount-cell net">${{ formatNum(rec.net_salary) }}</td>
                 <td>
-                  <span class="status-badge" :class="'status-' + rec.status">
-                    {{ rec.status }}
+                  <span class="status-badge" :class="'status-' + (rec.status || '').toLowerCase()" @click="toggleStatus(rec)" style="cursor: pointer;">
+                    {{ rec.status === 'draft' ? 'Pending' : rec.status.toUpperCase() }}
                   </span>
                 </td>
                 <td>
                   <div class="action-btns">
-                    <button class="btn-icon" @click="viewPayslip(rec)" title="View Payslip">
+                    <button class="btn-icon" @click="viewPayslip(rec.id)" title="View Payslip">
                       <i class="fas fa-file-invoice"></i>
                     </button>
                   </div>
@@ -111,7 +108,7 @@
             </tbody>
           </table>
         </div>
-        <!-- Pagination -->
+        
         <div class="pagination-wrap" v-if="totalPages > 1">
           <div class="page-info">{{ (page-1)*perPage+1 }}–{{ Math.min(page*perPage, filtered.length) }} of {{ filtered.length }}</div>
           <div class="page-btns">
@@ -134,8 +131,9 @@ import { toast } from 'vue3-toastify'
 
 const payrollStore = usePayrollStore()
 const router = useRouter()
+
 const search = ref('')
-const selectedMonth = ref(new Date().toISOString().slice(0, 7))
+const selectedMonth = ref('2026-04') 
 const filterStatus = ref('')
 const filterDept = ref('')
 const page = ref(1)
@@ -147,45 +145,82 @@ const months = [
   { value: '2026-05', label: 'May 2026' },
 ]
 
-const departments = computed(() => [...new Set(payrollStore.records.map(r => r.department))])
-const formatNum = (n) => new Intl.NumberFormat().format(Math.round(n || 0))
+const departments = computed(() => {
+  const records = payrollStore.payrolls || []
+  return [...new Set(records.map(r => r.department_name).filter(Boolean))]
+})
 
+const formatNum = (n) => new Intl.NumberFormat().format(Math.round(n || 0))
+const getInitials = (first, last) => ((first?.charAt(0) || '') + (last?.charAt(0) || '')).toUpperCase()
+const getAvatarGradient = (name) => {
+  const g = ['linear-gradient(135deg,#6823ff,#13707f)','linear-gradient(135deg,#a47bff,#40c8da)','linear-gradient(135deg,#f87171,#a47bff)','linear-gradient(135deg,#fbbf24,#f87171)','linear-gradient(135deg,#34d399,#40c8da)']
+  return g[(name?.charCodeAt(0) || 0) % g.length]
+}
+
+//គណនាស្ថិតិរួម Dynamic ពីប្រឡាយទិន្នន័យរត់មកពី Store
 const summaryCards = computed(() => {
-  const s = payrollStore.summary
+  const records = payrollStore.payrolls || []
+  
+  const totalPayroll = records.reduce((s, r) => s + parseFloat(r.net_salary || 0), 0)
+  const totalBasic = records.reduce((s, r) => s + parseFloat(r.base_salary || 0), 0)
+  const avgBasic = records.length ? Math.round(totalBasic / records.length) : 0
+  
+  const paidCount = records.filter(r => String(r.status).toLowerCase() === 'paid').length
+  const pendingCount = records.filter(r => String(r.status).toLowerCase() === 'draft').length
+
   return [
-    { label: 'Total Payroll', value: '$' + formatNum(s.total_payroll), icon: 'fas fa-money-bill-wave', color: '#6823ff' },
-    { label: 'Avg Basic Salary', value: '$' + formatNum(s.avg_salary), icon: 'fas fa-chart-bar', color: '#40c8da' },
-    { label: 'Paid', value: s.paid_count + ' employees', icon: 'fas fa-check-circle', color: '#34d399' },
-    { label: 'Pending', value: s.pending_count + ' employees', icon: 'fas fa-hourglass-half', color: '#fbbf24' },
+    { label: 'Total Payroll Expense', value: '$' + formatNum(totalPayroll), icon: 'fas fa-money-bill-wave', color: '#6823ff' },
+    { label: 'Avg Basic Salary', value: '$' + formatNum(avgBasic), icon: 'fas fa-chart-bar', color: '#40c8da' },
+    { label: 'Paid Enrolled', value: paidCount + ' employees', icon: 'fas fa-check-circle', color: '#34d399' },
+    { label: 'Pending Process', value: pendingCount + ' employees', icon: 'fas fa-hourglass-half', color: '#fbbf24' },
   ]
 })
 
+// មុខងារចម្រោះទិន្នន័យ (Fixed Filter Mapping)
 const filtered = computed(() => {
-  return payrollStore.records.filter(r => {
+  const records = payrollStore.payrolls || []
+  return records.filter(r => {
     const q = search.value.toLowerCase()
-    const matchSearch = !search.value || r.employee_name.toLowerCase().includes(q) || r.employee_code.toLowerCase().includes(q)
-    const matchMonth = r.month === selectedMonth.value
-    const matchStatus = !filterStatus.value || r.status === filterStatus.value
-    const matchDept = !filterDept.value || r.department === filterDept.value
+    const fullName = `${r.first_name || ''} ${r.last_name || ''}`.toLowerCase()
+    const matchSearch = !search.value || fullName.includes(q) || String(r.employee_id).includes(q)
+    
+//ដំណោះស្រាយ៖ ផ្ទៀងផ្ទាត់ផ្ទាល់ទៅលើ Column `payment_month` ចំៗតែម្តង
+    const matchMonth = !selectedMonth.value || r.payment_month === selectedMonth.value
+    
+    const matchStatus = !filterStatus.value || String(r.status).toLowerCase() === filterStatus.value.toLowerCase()
+    const matchDept = !filterDept.value || r.department_name === filterDept.value
     return matchSearch && matchMonth && matchStatus && matchDept
   })
 })
 
-const totalNet = computed(() => filtered.value.reduce((s, r) => s + r.net_salary, 0))
+const totalNet = computed(() => filtered.value.reduce((s, r) => s + parseFloat(r.net_salary || 0), 0))
 const totalPages = computed(() => Math.ceil(filtered.value.length / perPage))
 const paginated = computed(() => filtered.value.slice((page.value-1)*perPage, page.value*perPage))
 
-const viewPayslip = (rec) => router.push(`/payroll/${rec.id}/payslip`)
-const exportPayroll = () => toast.info('Export will connect to backend API')
+const viewPayslip = (id) => router.push(`/payroll/${id}/payslip`)
+const exportPayroll = () => toast.info('Export features activated via client layout')
+
 const processPayroll = async () => {
-  const res = await payrollStore.generatePayrollForMonth(selectedMonth.value)
-  if (res.success) toast.success('Payroll processed successfully!')
-  else toast.error('Processing failed')
+  const res = await payrollStore.generateMonthlyPayroll({ payment_month: selectedMonth.value })
+  if (res?.success) {
+    toast.success('Monthly payroll sheets generated successfully!')
+  } else {
+    toast.error(payrollStore.error || 'Processing failed')
+  }
 }
 
-onMounted(() => payrollStore.fetchPayroll())
-</script>
+const toggleStatus = async (rec) => {
+  const newStatus = String(rec.status).toLowerCase() === 'draft' ? 'paid' : 'draft'
+  const res = await payrollStore.updatePayrollStatus(rec.id, { status: newStatus })
+  if (res?.success) {
+    toast.success(`Payroll status updated successfully!`)
+  }
+}
 
+onMounted(() => {
+  payrollStore.fetchAllPayrolls()
+})
+</script>
 <style scoped>
 .payroll-container { padding: 1.5rem; max-width: 1600px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; }
